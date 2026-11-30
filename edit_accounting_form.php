@@ -314,7 +314,7 @@ class qtype_accounting_edit_form extends question_edit_form {
      * @param string $effectiveformat The number format of the saved amounts ('de' or 'us').
      */
     protected function add_entries_section($mform, string $effectiveformat): void {
-        global $PAGE;
+        global $PAGE, $OUTPUT;
 
         $mform->addElement('header', 'answerhdr', get_string('correctanswer', 'qtype_accounting'));
         $mform->setExpanded('answerhdr', true);
@@ -360,13 +360,16 @@ class qtype_accounting_edit_form extends question_edit_form {
 
         $weightelements = [];
         foreach (['debitaccount', 'debitamount', 'creditaccount', 'creditamount'] as $field) {
-            $weightelements[] = $mform->createElement(
+            $weight = $mform->createElement(
                 'select',
                 'weight_' . $field,
                 get_string('weight', 'qtype_accounting') . ': ' . get_string($field, 'qtype_accounting'),
                 $weights,
                 ['data-accounting-field' => 'weight_' . $field]
             );
+            // Group children are not in the form's top-level index used by addHelpButton().
+            $weight->_helpbutton = $OUTPUT->help_icon('weight', 'qtype_accounting');
+            $weightelements[] = $weight;
         }
 
         $entry = array_merge($entry, $weightelements);
@@ -450,7 +453,6 @@ class qtype_accounting_edit_form extends question_edit_form {
                 }
                 foreach (['account', 'amount'] as $field) {
                     $name = "weight_{$side}{$field}[$i]";
-                    $mform->addHelpButton($name, 'weight', 'qtype_accounting');
                     $mform->hideIf($name, 'gradingmode', 'eq', \qtype_accounting\scorer::GRADINGMODE_POINTS);
                 }
             }

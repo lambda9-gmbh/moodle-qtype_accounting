@@ -56,7 +56,8 @@ final class settings_access_test extends \advanced_testcase {
         $this->assertTrue($page->check_access());
         $this->assertTrue($root->locate('qtype_accounting_sitecharts')->check_access());
         $this->assertCount(11, (array)$page->settings);
-        $this->assertSame('/question/type/accounting/manage_settings.php', $page->get_settings_page_url()->get_path());
+        $expectedurl = new \moodle_url('/question/type/accounting/manage_settings.php');
+        $this->assertTrue($page->get_settings_page_url()->compare($expectedurl));
 
         // Rebuilding after a save must not lose access to the settings or template pages.
         settings_page::register(admin_get_root(true));

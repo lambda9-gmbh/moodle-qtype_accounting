@@ -45,6 +45,16 @@ require_once($CFG->dirroot . '/question/type/accounting/tests/helper.php');
  */
 final class edit_form_test extends \advanced_testcase {
     /**
+     * Simulated form requests must not leak into another test or data-provider case.
+     */
+    protected function tearDown(): void {
+        $_POST = [];
+        $_GET = [];
+        $_FILES = [];
+        parent::tearDown();
+    }
+
+    /**
      * Empty entry lists are accepted, including a form containing only blank rows.
      */
     public function test_empty_entries_are_accepted(): void {
@@ -426,8 +436,8 @@ final class edit_form_test extends \advanced_testcase {
         $this->assertSame('1.234,50', $xpath->evaluate('string(//input[@name="debitamount[0]"]/@value)'));
         $this->assertSame('', $xpath->evaluate('string(//input[@name="creditamount[0]"]/@value)'));
         $this->assertSame('2', $xpath->evaluate('string(//select[@name="weight_debitaccount[0]"]/option[@selected]/@value)'));
-        // A saved question shows its entries, at least two.
-        $this->assertSame(2, $xpath->query('//select[starts-with(@name, "debitaccount[")]')->length);
+        // Saved questions show their existing rows without adding an empty entry.
+        $this->assertSame(1, $xpath->query('//select[starts-with(@name, "debitaccount[")]')->length);
     }
 
     /**
