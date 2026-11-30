@@ -479,5 +479,14 @@ function xmldb_qtype_accounting_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113000, 'qtype', 'accounting');
     }
 
+    if ($oldversion < 2026113001) {
+        // Preserve the full chart for questions previously saved with All (stored as zero).
+        $DB->set_field('qtype_accounting_options', 'accountsindropdown', -1, ['accountsindropdown' => 0]);
+        $table = new xmldb_table('qtype_accounting_options');
+        $field = new xmldb_field('accountsindropdown', XMLDB_TYPE_INTEGER, '5', null, XMLDB_NOTNULL, null, '-1');
+        $dbman->change_field_default($table, $field);
+        upgrade_plugin_savepoint(true, 2026113001, 'qtype', 'accounting');
+    }
+
     return true;
 }

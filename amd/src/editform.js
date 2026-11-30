@@ -33,7 +33,7 @@ import Notification from 'core/notification';
 const AMOUNTS = 'input[data-accounting-field="debitamount"], input[data-accounting-field="creditamount"]';
 
 /**
- * Display the meaning of blank or zero account limits when editing is finished.
+ * Display the meaning of blank account limits when editing is finished.
  *
  * @param {HTMLFormElement} form The question form.
  */
@@ -45,7 +45,7 @@ const setupAccountCount = form => {
     const allLabel = input.placeholder;
     const normalise = () => {
         const value = input.value.trim();
-        if (value === '' || /^-?0+$/.test(value) || value.toLowerCase() === allLabel.toLowerCase()) {
+        if (value === '' || value.toLowerCase() === allLabel.toLowerCase()) {
             input.value = allLabel;
         }
     };

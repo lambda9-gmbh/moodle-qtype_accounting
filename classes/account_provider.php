@@ -49,8 +49,8 @@ class account_provider {
      */
     public function build_filtered_accounts(object $question, array $response, bool $readonly): array {
         $accounts = $question->accounts ?? [];
-        $accountslimit = $question->accountsindropdown ?? 0;
-        if ($accountslimit <= 0 || $readonly) {
+        $accountslimit = $question->accountsindropdown ?? -1;
+        if ($accountslimit < 0 || $readonly) {
             return $accounts;
         }
         $selectedids = [];
@@ -71,12 +71,12 @@ class account_provider {
     /**
      * Filter accounts to a deterministic subset for dropdowns.
      *
-     * Builds a shared pool: all correct accounts + all student-selected accounts +
-     * N additional random accounts chosen via a seeded shuffle.
+     * Builds a shared pool: all correct accounts + N additional random accounts
+     * chosen via a seeded shuffle. Positive limits also preserve student-selected accounts.
      *
      * @param array $allaccounts All accounts of the question.
      * @param array $correctaccountids Array of correct account IDs from all entries.
-     * @param int $limit Number of additional random accounts to include (0 = all).
+     * @param int $limit Number of additional random accounts to include (-1 = all, 0 = correct accounts only).
      * @param array $selectedaccountids Array of student-selected account IDs.
      * @param int $seed Random seed for deterministic shuffling.
      * @return array The filtered list of account records, sorted by account name.
@@ -88,11 +88,11 @@ class account_provider {
         array $selectedaccountids = [],
         int $seed = 0
     ): array {
-        if ($limit <= 0 || empty($allaccounts)) {
+        if ($limit < 0 || empty($allaccounts)) {
             return $allaccounts;
         }
         $correctset = array_flip($correctaccountids);
-        $selectedset = array_flip($selectedaccountids);
+        $selectedset = $limit === 0 ? [] : array_flip($selectedaccountids);
 
         $result = [];
         $otheraccounts = [];

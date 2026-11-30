@@ -5,7 +5,7 @@
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Foreign key references question.id"/>
-        <FIELD NAME="accountsindropdown" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of decoy accounts shown in dropdowns alongside correct ones (0 = show entire chart)"/>
+        <FIELD NAME="accountsindropdown" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="-1" SEQUENCE="false" COMMENT="Number of decoy accounts alongside correct ones (-1 = entire chart, 0 = correct accounts only)"/>
         <FIELD NAME="numberformat" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="de" SEQUENCE="false" COMMENT="Display number format: de (1.234,56) or us (1,234.56)"/>
         <FIELD NAME="extraentrydeduction" TYPE="number" LENGTH="10" DECIMALS="7" NOTNULL="false" SEQUENCE="false" COMMENT="Fraction (0.0 to 1.0) deducted per extra account named that is not in the correct answer"/>
         <FIELD NAME="allornothinggrading" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="If 1, the question grades 0 or full marks only (no partial credit)"/>

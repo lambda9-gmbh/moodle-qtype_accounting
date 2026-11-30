@@ -75,7 +75,7 @@ After submission, every field is highlighted individually — green for correct,
 - **Per-field weighting** — Debit Account, Debit Amount, Credit Account, Credit Amount each get an independent weight of 1, 2, or 3, used in the partial-credit calculation.
 - **No partial credit** option — flips grading to all-or-nothing.
 - **Deduction for extra entries** — configurable percentage penalty per extra account the student names that isn't part of the correct answer; each side is counted independently, score is floored at 0.
-- **Decoy accounts in dropdowns** — "Number of additional accounts in selection list" controls how many random extra accounts appear alongside the correct ones. `0` shows all accounts of the question.
+- **Decoy accounts in dropdowns** — "Number of additional accounts in selection list" controls how many random extra accounts appear alongside the correct ones. `All` (the default) or an empty field shows every account in the question’s chart; `0` shows only accounts used in the correct answer.
 - **Number format toggle** — `1,234.56` (US) or `1.234,56` (DE).
 - **Currency symbol** — €, $, £, CHF or none after the amount fields; the site default is preselected.
 - Each question has its own account list, entered one per line in the question form or copied from a chart of accounts template or another question of the same question bank. Later changes elsewhere never change an existing question or its attempts.
@@ -165,7 +165,7 @@ The question form follows Moodle's standard layout. The accounting-specific sect
 |---|---|---|
 | Accounts of this question | *(empty)* | The accounts students pick from, one per line. |
 | Copy accounts from | – | Replaces the account list with the accounts of a template or of another question in the same question bank. Shown when such a source exists. |
-| Number of additional accounts in selection list | `0` | Decoys per dropdown. `0` = show all accounts of the question; `n` = correct account plus `n` random ones. |
+| Number of additional accounts in selection list | `All` | `All` or empty = entire chart; `0` = only accounts used in the correct answer; positive `n` = all correct accounts plus `n` random additional accounts. |
 | Number format | `1.234,56` (DE) | Decimal/thousands separators shown to students. |
 | Currency | Site default (€) | Currency symbol shown after the amount fields, or no symbol. |
 | Deduction for extra entries | None | Percentage subtracted per extra account the student names that isn't in the correct answer. |

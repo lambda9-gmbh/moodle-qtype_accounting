@@ -184,7 +184,7 @@ class qtype_accounting extends question_type {
     protected function build_options_record($question): \stdClass {
         $options = new stdClass();
         $options->questionid = $question->id;
-        $options->accountsindropdown = $question->accountsindropdown ?? 0;
+        $options->accountsindropdown = $question->accountsindropdown ?? -1;
         $options->numberformat = $question->numberformat ?? 'de';
         $options->extraentrydeduction = $question->extraentrydeduction ?? null;
         $options->allornothinggrading = $question->allornothinggrading ?? 0;
@@ -294,7 +294,7 @@ class qtype_accounting extends question_type {
     protected function initialise_question_instance(question_definition $question, $questiondata): void {
         parent::initialise_question_instance($question, $questiondata);
 
-        $question->accountsindropdown = $questiondata->options->accountsindropdown ?? 0;
+        $question->accountsindropdown = $questiondata->options->accountsindropdown ?? -1;
         $question->numberformat = $questiondata->options->numberformat ?? 'de';
         $question->extraentrydeduction = $questiondata->options->extraentrydeduction ?? null;
         $question->allornothinggrading = $questiondata->options->allornothinggrading ?? 0;

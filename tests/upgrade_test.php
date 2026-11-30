@@ -33,6 +33,30 @@ require_once($CFG->dirroot . '/question/type/accounting/db/upgrade.php');
  */
 final class upgrade_test extends \advanced_testcase {
     /**
+     * Previously saved All settings keep showing the entire chart after the upgrade.
+     */
+    public function test_all_accounts_limit_migration(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $category = $generator->create_question_category();
+        $all = $generator->create_question('accounting', null, [
+            'category' => $category->id, 'accountsindropdown' => 0,
+        ]);
+        $limited = $generator->create_question('accounting', null, [
+            'category' => $category->id, 'accountsindropdown' => 3,
+        ]);
+        set_config('version', 2026113000, 'qtype_accounting');
+        $this->assertTrue(xmldb_qtype_accounting_upgrade(2026113000));
+        $this->assertEquals(-1, $DB->get_field('qtype_accounting_options', 'accountsindropdown', [
+            'questionid' => $all->id,
+        ]));
+        $this->assertEquals(3, $DB->get_field('qtype_accounting_options', 'accountsindropdown', [
+            'questionid' => $limited->id,
+        ]));
+    }
+
+    /**
      * Add the chart reference that questions had before they got their own accounts.
      */
     private function add_chart_column(): void {

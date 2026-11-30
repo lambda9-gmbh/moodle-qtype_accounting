@@ -91,7 +91,7 @@ Feature: Create and edit Buchungssatz questions
       | credit | debit  |
 
   @javascript
-  Scenario: Empty and zero account limits visibly mean all accounts
+  Scenario: Empty account limits mean all accounts and zero remains distinct
     Given I am on the "Course 1" "core_question > course question bank" page logged in as "teacher1"
     When I press "Create a new question ..."
     And I set the field "Accounting Entry" to "1"
@@ -99,7 +99,7 @@ Feature: Create and edit Buchungssatz questions
     Then the field "Number of additional accounts in selection list" matches value "All"
     When I set the field "Number of additional accounts in selection list" to "0"
     And I click on "Question name" "field"
-    Then the field "Number of additional accounts in selection list" matches value "All"
+    Then the field "Number of additional accounts in selection list" matches value "0"
     When I set the field "Number of additional accounts in selection list" to ""
     And I click on "Question name" "field"
     Then the field "Number of additional accounts in selection list" matches value "All"

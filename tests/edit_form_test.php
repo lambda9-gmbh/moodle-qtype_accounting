@@ -87,7 +87,7 @@ final class edit_form_test extends \advanced_testcase {
     }
 
     /**
-     * The translated label is displayed for zero and round-trips as a numeric option.
+     * The translated All label and numeric limits round-trip as distinct options.
      *
      * @dataProvider account_count_provider
      * @param string $lang Form language.
@@ -133,7 +133,7 @@ final class edit_form_test extends \advanced_testcase {
             $xpath->evaluate('string(//input[@name="accountsindropdown"]/@placeholder)')
         );
         $this->assertSame(
-            $savedcount === 0 ? get_string('all') : (string)$savedcount,
+            $savedcount < 0 ? get_string('all') : (string)$savedcount,
             $xpath->evaluate('string(//input[@name="accountsindropdown"]/@value)')
         );
 
@@ -172,15 +172,15 @@ final class edit_form_test extends \advanced_testcase {
      */
     public static function account_count_provider(): array {
         return [
-            'English all' => ['en', 0, null, 0],
-            'German all' => ['de', 0, null, 0],
+            'English all' => ['en', -1, null, -1],
+            'German all' => ['de', -1, null, -1],
             'numeric limit' => ['en', 3, '5', 5],
-            'limit to all' => ['de', 3, null, 0],
-            'legacy zero' => ['en', 0, '0', 0],
-            'blank' => ['en', 0, '', 0],
-            'whitespace' => ['de', 0, '   ', 0],
+            'limit to all' => ['de', 3, null, -1],
+            'correct accounts only' => ['en', 0, '0', 0],
+            'blank' => ['en', 0, '', -1],
+            'whitespace' => ['de', 0, '   ', -1],
             'padded zero' => ['de', 0, ' 00 ', 0],
-            'lowercase label' => ['en', 0, 'all', 0],
+            'lowercase label' => ['en', 0, 'all', -1],
             'negative' => ['en', 0, '-1', null],
             'invalid text' => ['en', 0, 'invalid', null],
             'fraction' => ['en', 0, '1.5', null],

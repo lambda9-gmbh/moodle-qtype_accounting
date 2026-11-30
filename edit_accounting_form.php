@@ -519,8 +519,8 @@ class qtype_accounting_edit_form extends question_edit_form {
      */
     protected function populate_options_fields(object $question): void {
         $question->accounts = implode("\n", array_column($question->options->accounts ?? [], 'accountname'));
-        $question->accountsindropdown = $question->options->accountsindropdown ?? 0;
-        if ((int)$question->accountsindropdown === 0) {
+        $question->accountsindropdown = $question->options->accountsindropdown ?? -1;
+        if ((int)$question->accountsindropdown < 0) {
             $question->accountsindropdown = get_string('all');
         }
         $question->numberformat = $question->options->numberformat ?? 'de';
@@ -636,7 +636,9 @@ class qtype_accounting_edit_form extends question_edit_form {
     public function get_data() {
         $data = parent::get_data();
         if ($data) {
-            $data->accountsindropdown = (int)$data->accountsindropdown;
+            $accountcount = trim((string)$data->accountsindropdown);
+            $data->accountsindropdown = $accountcount === '' || strcasecmp($accountcount, get_string('all')) === 0
+                ? -1 : (int)$accountcount;
             $data = (object)$this->normalise_amounts((array)$data);
         }
         return $data;

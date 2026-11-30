@@ -32,6 +32,35 @@ require_once($CFG->dirroot . '/question/type/accounting/tests/helper.php');
  */
 final class renderer_test extends \advanced_testcase {
     /**
+     * Zero includes every solution account and no decoys; All includes the full chart.
+     *
+     * @covers \qtype_accounting\account_provider
+     */
+    public function test_dropdown_account_limits(): void {
+        $question = \test_question_maker::make_question('accounting', 'simple_debit_credit');
+        $correctids = $question->get_all_correct_account_ids();
+        $question->accounts[999] = (object)['id' => 999, 'accountname' => '9999 Decoy'];
+        $provider = new account_provider();
+
+        $question->accountsindropdown = 0;
+        $filtered = $provider->build_filtered_accounts($question, [], false);
+        $this->assertEqualsCanonicalizing($correctids, array_keys($filtered));
+        $filtered = $provider->build_filtered_accounts($question, ['debitaccount_0' => 999], false);
+        $this->assertEqualsCanonicalizing($correctids, array_keys($filtered));
+        $this->assertSame($question->accounts, $provider->build_filtered_accounts($question, [], true));
+
+        $question->accountsindropdown = -1;
+        $this->assertSame($question->accounts, $provider->build_filtered_accounts($question, [], false));
+
+        $question->accountsindropdown = 1;
+        $filtered = $provider->build_filtered_accounts($question, [], false);
+        $this->assertCount(count($correctids) + 1, $filtered);
+        foreach ($correctids as $id) {
+            $this->assertArrayHasKey($id, $filtered);
+        }
+    }
+
+    /**
      * Empty responses and empty solutions use the usual incorrect-answer feedback.
      */
     public function test_empty_answers_use_normal_incorrect_feedback(): void {
