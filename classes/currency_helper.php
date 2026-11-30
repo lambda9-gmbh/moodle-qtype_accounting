@@ -28,7 +28,7 @@ class currency_helper {
     public const NONE = 'none';
 
     /** @var string Currency used when neither the question nor the site setting defines a valid one. */
-    public const DEFAULT_CURRENCY = 'EUR';
+    public const DEFAULT_CURRENCY = self::NONE;
 
     /** @var string[] Symbol per currency key. */
     protected const SYMBOLS = [

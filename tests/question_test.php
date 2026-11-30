@@ -327,7 +327,7 @@ final class question_test extends \advanced_testcase {
 
         $response = [];
 
-        $this->assertFalse($question->is_complete_response($response));
+        $this->assertTrue($question->is_complete_response($response));
     }
 
     /**
@@ -558,10 +558,61 @@ final class question_test extends \advanced_testcase {
     public function test_get_validation_error_incomplete(): void {
         $question = \test_question_maker::make_question('accounting', 'simple_debit_credit');
 
-        $response = [];
+        $response = ['debitamount_0' => '100,00'];
         $error = $question->get_validation_error($response);
 
         $this->assertNotEmpty($error);
+    }
+
+    /**
+     * Students may submit nothing without inventing an accounting entry.
+     */
+    public function test_blank_response_is_accepted_and_earns_no_marks(): void {
+        $question = \test_question_maker::make_question('accounting', 'simple_debit_credit');
+        $responses = [[], [
+            'debitaccount_0' => 0, 'debitamount_0' => '',
+            'creditaccount_0' => 0, 'creditamount_0' => '',
+        ]];
+        foreach ($responses as $response) {
+            $this->assertTrue($question->is_complete_response($response));
+            $this->assertTrue($question->is_gradable_response($response));
+            $this->assertSame('', $question->get_validation_error($response));
+            [$fraction, $state] = $question->grade_response($response);
+            $this->assertEquals(0.0, $fraction);
+            $this->assertSame(question_state::$gradedwrong, $state);
+            $this->assertEquals(
+                [$question->id => \question_classified_response::no_response()],
+                $question->classify_response($response)
+            );
+        }
+    }
+
+    /**
+     * Blank submissions can be checked and finished with each supported feedback behaviour.
+     */
+    public function test_blank_response_can_be_submitted_in_quiz(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        foreach (['deferredfeedback', 'immediatefeedback', 'interactive'] as $behaviour) {
+            $question = \test_question_maker::make_question('accounting', 'simple_debit_credit');
+            $usage = \question_engine::make_questions_usage_by_activity('core_question_preview', \context_system::instance());
+            $usage->set_preferred_behaviour($behaviour);
+            $slot = $usage->add_question($question);
+            $usage->start_all_questions();
+            $response = [
+                'debitaccount_0' => 0, 'debitamount_0' => '',
+                'creditaccount_0' => 0, 'creditamount_0' => '',
+            ];
+            if ($behaviour !== 'deferredfeedback') {
+                $response['-submit'] = 1;
+            }
+            $usage->process_action($slot, $response);
+            $this->assertNotEquals(question_state::$invalid, $usage->get_question_attempt($slot)->get_state(), $behaviour);
+            $usage->finish_all_questions();
+            $qa = $usage->get_question_attempt($slot);
+            $this->assertEquals(0.0, $qa->get_fraction(), $behaviour);
+            $this->assertTrue($qa->get_state()->is_finished(), $behaviour);
+        }
     }
 
     /**

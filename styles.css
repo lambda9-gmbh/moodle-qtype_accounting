@@ -329,6 +329,105 @@
     color: var(--bs-secondary-color, #6c757d);
 }
 
+/* Correct-answer editor: the original shared booking table, using real Moodle form controls. */
+.qtype_accounting-editor-table {
+    width: 100%;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+}
+
+.qtype_accounting-edit-table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+}
+
+.qtype_accounting-edit-table th,
+.qtype_accounting-edit-table td {
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    padding: 0.5rem;
+    vertical-align: middle;
+}
+
+.qtype_accounting-edit-table th {
+    background: var(--bs-secondary-bg, #e9ecef);
+    text-align: center;
+}
+
+.qtype_accounting-edit-table .fitem {
+    min-width: 0;
+    margin: 0 !important;
+}
+
+.qtype_accounting-edit-table .fitem > label {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0) !important;
+}
+
+.qtype_accounting-edit-table select,
+.qtype_accounting-edit-table input[type="text"] {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.qtype_accounting-edit-table input[type="text"] {
+    text-align: right;
+}
+
+.qtype_accounting-edit-data-row td {
+    border-bottom: 0;
+    background: var(--bs-body-bg, #fffef0);
+}
+
+.qtype_accounting-edit-table td:has([data-delete]) {
+    text-align: center;
+}
+
+.qtype_accounting-edit-table [data-delete] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+}
+
+.qtype_accounting-edit-table [data-delete] .icon {
+    margin: 0;
+}
+
+.qtype_accounting-edit-weights-row td {
+    border-top: 0;
+    font-size: 0.8rem;
+    background: var(--bs-tertiary-bg, #f8f9fa);
+}
+
+.qtype_accounting-edit-weights-row .fitem {
+    display: inline-block;
+    max-width: 6rem;
+}
+
+.qtype_accounting-edit-errors:empty,
+.qtype_accounting-edit-errors[hidden],
+.qtype_accounting-edit-data-row[hidden],
+.qtype_accounting-edit-weights-row[hidden] {
+    display: none;
+}
+
+.qtype_accounting-edit-table tfoot td {
+    border: 0;
+    padding-top: 0.75rem;
+}
+
+.qtype_accounting-side-deleted {
+    visibility: hidden !important;
+}
+
 .qtype_accounting-entry-row td {
     border-bottom: none;
 }
@@ -340,6 +439,12 @@
 
 /* Student view table styles */
 table.qtype_accounting-student-table {
+    /* Reserve readable account columns as well as the configured amount widths. */
+    --qtype-accounting-table-min-width:
+        calc(
+            130px + 2 * (160px + 1rem + 1px + var(--qtype-accounting-amount-width, 175px)
+            + 1rem + 1px + var(--qtype-accounting-currency-width, 0px))
+        );
     table-layout: fixed;
     width: 100%;
     margin-bottom: 0;
@@ -357,6 +462,42 @@ table.qtype_accounting-student-table {
     background-color: var(--bs-secondary-bg, #e9ecef);
     font-weight: 600;
     text-align: center;
+}
+
+/* Preserve the original desktop booking table inside narrow question containers. */
+.qtype_accounting-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+@media (min-width: 769px) {
+    .qtype_accounting-student-table {
+        min-width: var(--qtype-accounting-table-min-width);
+    }
+}
+
+.qtype_accounting-student-table .qtype_accounting-col-label-actions {
+    width: 40px;
+}
+
+.qtype_accounting-student-table .qtype_accounting-col-actions {
+    width: 50px;
+}
+
+.qtype_accounting-student-table .qtype_accounting-delete-debit,
+.qtype_accounting-student-table .qtype_accounting-delete-credit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.qtype_accounting-student-table .qtype_accounting-delete-debit .icon,
+.qtype_accounting-student-table .qtype_accounting-delete-credit .icon {
+    margin: 0;
 }
 
 /* Label cells (Per, an) - narrow fixed width columns */

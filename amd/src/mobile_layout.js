@@ -31,9 +31,6 @@ import Pending from 'core/pending';
 // Breakpoint for mobile layout (must match CSS).
 let MOBILE_BREAKPOINT = 768;
 
-// Below this question width the entry table does not fit, e.g. next to open drawers.
-const COMPACT_WIDTH = 600;
-
 // CSS class added to container when mobile layout is active.
 let ACTIVE_CLASS = 'qtype_accounting-mobile-active';
 
@@ -62,20 +59,19 @@ const loadStrings = async() => {
 let fieldCounter = 0;
 
 /**
- * Whether the card view should be used for a question.
+ * Keep the original viewport breakpoint for switching between table and cards.
+ * Narrow desktop containers scroll the table rather than changing its presentation.
  *
- * @param {jQuery} container The question container element.
- * @return {boolean} True for narrow viewports or narrow question containers.
+ * @returns {boolean} Whether this is a mobile viewport.
  */
-function isCompact(container) {
-    return window.innerWidth <= MOBILE_BREAKPOINT || container[0].clientWidth < COMPACT_WIDTH;
+function isCompact() {
+    return window.innerWidth <= MOBILE_BREAKPOINT;
 }
 
 /**
  * Initialize mobile layout management.
  *
- * Watches the viewport and the question width and builds the mobile view if the
- * question is already too narrow for the table.
+ * Watches the viewport and builds cards below the original mobile breakpoint.
  *
  * @param {jQuery} container The question container element.
  * @param {string} selector CSS selector for entry rows.
@@ -92,7 +88,7 @@ function init(container, selector, readonly) {
     };
     questionSettings.set(container[0], settings);
 
-    // Re-check on window resizes and on width changes of the question, e.g. when drawers open.
+    // Re-check when the viewport crosses the mobile breakpoint.
     const scheduleResize = function() {
         clearTimeout(settings.resizeTimer);
         settings.resizeTimer = setTimeout(function() {
@@ -100,14 +96,11 @@ function init(container, selector, readonly) {
         }, 150);
     };
     $(window).on('resize', scheduleResize);
-    if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(scheduleResize).observe(container[0]);
-    }
 
-    // Build mobile view if already too narrow, once its labels are available.
+    // Build mobile view on mobile viewports, once its labels are available.
     const pending = new Pending('qtype_accounting/mobile_layout:init');
     loadStrings().catch(() => null).finally(() => {
-        if (isCompact(container)) {
+        if (isCompact()) {
             buildMobileView(container);
         }
         pending.resolve();
@@ -115,12 +108,12 @@ function init(container, selector, readonly) {
 }
 
 /**
- * Handle viewport and question resizes to toggle between mobile and desktop layouts.
+ * Handle viewport resizes to toggle between mobile and desktop layouts.
  *
  * @param {jQuery} container The question container element.
  */
 function handleResize(container) {
-    let isMobile = isCompact(container);
+    let isMobile = isCompact();
     let isActive = container.hasClass(ACTIVE_CLASS);
 
     if (isMobile && !isActive) {

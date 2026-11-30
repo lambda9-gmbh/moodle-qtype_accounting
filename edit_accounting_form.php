@@ -332,7 +332,8 @@ class qtype_accounting_edit_form extends question_edit_form {
             $label = $hideper ? $side : ($side === 'debit' ? 'per' : 'an');
             $entry[] = $mform->createElement('static', $side . 'label', '', html_writer::span(
                 get_string($label, 'qtype_accounting'),
-                'qtype_accounting-edit-label'
+                'qtype_accounting-edit-label',
+                ['data-accounting-side' => $side]
             ));
             $entry[] = $mform->createElement(
                 'select',
@@ -347,13 +348,15 @@ class qtype_accounting_edit_form extends question_edit_form {
                 'inputmode' => 'decimal',
                 'data-accounting-field' => $side . 'amount',
             ]);
+            $entry[] = $mform->createElement('submit', 'delete' . $side, get_string('deleteentry', 'qtype_accounting'), [
+                'data-accounting-delete' => $side,
+                'aria-label' => get_string('delete' . $side, 'qtype_accounting'),
+                'title' => get_string('delete' . $side, 'qtype_accounting'),
+                'data-skip-validation' => 1,
+                'data-no-submit' => 1,
+                'onclick' => 'skipClientValidation = true;',
+            ], false);
         }
-        // Function repeat_elements() only marks delete buttons outside groups to skip the client-side validation.
-        $entry[] = $mform->createElement('submit', 'deleteentry', get_string('deleteentry', 'qtype_accounting'), [
-            'data-skip-validation' => 1,
-            'data-no-submit' => 1,
-            'onclick' => 'skipClientValidation = true;',
-        ], false);
 
         $weightelements = [];
         foreach (['debitaccount', 'debitamount', 'creditaccount', 'creditamount'] as $field) {
@@ -366,16 +369,19 @@ class qtype_accounting_edit_form extends question_edit_form {
             );
         }
 
+        $entry = array_merge($entry, $weightelements);
         $repeated = [
             $mform->createElement('group', 'entry', get_string('entryno', 'qtype_accounting'), $entry, ' ', false),
-            $mform->createElement('group', 'weights', get_string('weight', 'qtype_accounting'), $weightelements, ' ', false),
+            $mform->createElement('hidden', 'debitdeleted', 0),
+            $mform->createElement('hidden', 'creditdeleted', 0),
         ];
         $options = [
             'debitaccount' => ['type' => PARAM_INT],
             'creditaccount' => ['type' => PARAM_INT],
             'debitamount' => ['type' => PARAM_RAW_TRIMMED, 'disabledif' => ['debitaccount', 'eq', '']],
             'creditamount' => ['type' => PARAM_RAW_TRIMMED, 'disabledif' => ['creditaccount', 'eq', '']],
-            'weights' => ['hideif' => ['allornothinggrading', 'checked']],
+            'debitdeleted' => ['type' => PARAM_INT],
+            'creditdeleted' => ['type' => PARAM_INT],
         ];
         foreach (['debit', 'credit'] as $side) {
             foreach (['account', 'amount'] as $field) {
@@ -383,14 +389,22 @@ class qtype_accounting_edit_form extends question_edit_form {
                 $options['weight_' . $side . $field] = [
                     'type' => PARAM_INT,
                     'disabledif' => [$side . 'account', 'eq', ''],
+                    'hideif' => ['allornothinggrading', 'checked'],
                 ];
             }
         }
 
+        $mform->addElement('hidden', 'accountingaddside', '');
+        $mform->setType('accountingaddside', PARAM_ALPHA);
         $existing = count($this->question->options->entries ?? []);
+        $initial = $existing > 0 ? $existing : 2;
+        $oldrepeats = $this->optional_param('noentries', $initial, PARAM_INT);
+        $addside = $this->optional_param('accountingaddside', '', PARAM_ALPHA);
+        $adding = $this->optional_param('addentries', '', PARAM_RAW) !== '';
+
         $repeats = $this->repeat_elements(
             $repeated,
-            max(2, $existing),
+            $initial,
             $options,
             'noentries',
             'addentries',
@@ -399,16 +413,46 @@ class qtype_accounting_edit_form extends question_edit_form {
             true,
             'deleteentry'
         );
-        $strict = (bool)get_config('qtype_accounting', 'strictpairs');
+        $sidecounts = ['debit' => 0, 'credit' => 0];
         for ($i = 0; $i < $repeats; $i++) {
-            // Deleted entries have no elements.
-            if (!$mform->elementExists("weights[$i]")) {
+            if (!$mform->elementExists("entry[$i]")) {
                 continue;
             }
-            $mform->addHelpButton("weights[$i]", 'weight', 'qtype_accounting');
-            if ($strict) {
-                // Strict pairs grade every account-amount pair alike in points mode, so the weights do not apply.
-                $mform->hideIf("weights[$i]", 'gradingmode', 'eq', \qtype_accounting\scorer::GRADINGMODE_POINTS);
+            foreach (['debit', 'credit'] as $side) {
+                if (!$this->optional_param("{$side}deleted[$i]", 0, PARAM_INT)) {
+                    $sidecounts[$side]++;
+                }
+            }
+        }
+        for ($i = 0; $i < $repeats; $i++) {
+            if (!$mform->elementExists("entry[$i]")) {
+                continue;
+            }
+            foreach (['debit', 'credit'] as $side) {
+                $mform->registerNoSubmitButton("delete{$side}[$i]");
+                $deleted = $this->optional_param("{$side}deleted[$i]", 0, PARAM_INT)
+                    || ($adding && $i >= $oldrepeats && in_array($addside, ['debit', 'credit']) && $side !== $addside);
+                if (
+                    !$deleted && $sidecounts[$side] > 1
+                    && $this->optional_param("delete{$side}[$i]", '', PARAM_RAW) !== ''
+                ) {
+                    $deleted = true;
+                    $sidecounts[$side]--;
+                }
+                if ($deleted) {
+                    $mform->setConstants([
+                        $side . 'deleted' => [$i => 1],
+                        $side . 'account' => [$i => ''],
+                        $side . 'amount' => [$i => ''],
+                        'weight_' . $side . 'account' => [$i => 1],
+                        'weight_' . $side . 'amount' => [$i => 1],
+                    ]);
+                }
+                foreach (['account', 'amount'] as $field) {
+                    $name = "weight_{$side}{$field}[$i]";
+                    $mform->addHelpButton($name, 'weight', 'qtype_accounting');
+                    $mform->hideIf($name, 'gradingmode', 'eq', \qtype_accounting\scorer::GRADINGMODE_POINTS);
+                }
             }
         }
 

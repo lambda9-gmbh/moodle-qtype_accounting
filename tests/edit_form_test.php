@@ -45,6 +45,20 @@ require_once($CFG->dirroot . '/question/type/accounting/tests/helper.php');
  */
 final class edit_form_test extends \advanced_testcase {
     /**
+     * Empty entry lists are accepted, including a form containing only blank rows.
+     */
+    public function test_empty_entries_are_accepted(): void {
+        $validator = new entry_validator();
+        $cases = [[], [
+            'debitaccount' => ['', 0], 'creditaccount' => [0, ''],
+            'debitamount' => ['', ''], 'creditamount' => ['', ''],
+        ]];
+        foreach ($cases as $data) {
+            $this->assertSame([], $validator->validate($data, []));
+        }
+    }
+
+    /**
      * Balance validation sums cents and detects a one-cent difference.
      */
     public function test_balance_uses_integer_cents(): void {
@@ -480,6 +494,9 @@ final class edit_form_test extends \advanced_testcase {
                 'noentries' => 2,
                 'debitaccount' => [1, 0],
                 'creditaccount' => [2, 0],
+                // The table removes the blank trailing row when submitting.
+                'debitdeleted' => [0, 1],
+                'creditdeleted' => [0, 1],
                 'debitamount' => [$amount, ''],
                 'creditamount' => [$amount, ''],
             ]);

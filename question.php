@@ -192,17 +192,17 @@ class qtype_accounting_question extends question_graded_automatically {
      * @return bool True if the response is complete.
      */
     public function is_complete_response(array $response): bool {
-        // Response is complete if any entry has an account filled in.
-        $max = \qtype_accounting\aggregator::max_index($response);
-        for ($i = 0; $i <= $max; $i++) {
-            $debitaccountid = (int)($response["debitaccount_{$i}"] ?? 0);
-            $creditaccountid = (int)($response["creditaccount_{$i}"] ?? 0);
-
-            if ($debitaccountid > 0 || $creditaccountid > 0) {
+        // A blank submission is allowed; amounts without an account still need a selection.
+        $hasamount = false;
+        foreach ($response as $field => $value) {
+            if (preg_match('/^(?:debit|credit)account_\d+$/', $field) && (int)$value > 0) {
                 return true;
             }
+            if (preg_match('/^(?:debit|credit)amount_\d+$/', $field) && trim((string)$value) !== '') {
+                $hasamount = true;
+            }
         }
-        return false;
+        return !$hasamount;
     }
 
     /**
@@ -345,7 +345,7 @@ class qtype_accounting_question extends question_graded_automatically {
      * @return array Classification keyed by question ID.
      */
     public function classify_response(array $response) {
-        if (!$this->is_complete_response($response)) {
+        if ($this->summarise_response($response) === '') {
             return [$this->id => question_classified_response::no_response()];
         }
         $fraction = $this->calculate_fraction($response);

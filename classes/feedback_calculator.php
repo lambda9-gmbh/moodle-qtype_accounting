@@ -86,20 +86,20 @@ class feedback_calculator {
      */
     public function calculate_aggregated_feedback(object $question, array $response): array {
         $feedback = [
-            'debit_status' => 'correct',
-            'credit_status' => 'correct',
-            'all_correct' => true,
+            'debit_status' => 'incorrect',
+            'credit_status' => 'incorrect',
+            'all_correct' => false,
             'debit_details' => [],
             'credit_details' => [],
             'has_extra_debit' => false,
             'has_extra_credit' => false,
         ];
-        if (empty($question->entries)) {
+        $correctaggregated = aggregator::aggregate($question->entries ?? []);
+        if (!$correctaggregated['debit'] && !$correctaggregated['credit']) {
             return $feedback;
         }
 
         $numberformat = $question->numberformat ?? 'de';
-        $correctaggregated = aggregator::aggregate($question->entries);
         $studentaggregated = aggregator::aggregate_response($response, $numberformat);
 
         $debit = $this->compare_side($correctaggregated['debit'], $studentaggregated['debit']);

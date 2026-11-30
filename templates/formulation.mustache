@@ -45,6 +45,8 @@
 <div class="alert alert-warning mt-2 mb-2">{{#str}}allornothinggrading_notice, qtype_accounting{{/str}}</div>
 {{/allornothing}}
 <div class="qtype_accounting-question-container" id="{{containerid}}" data-accounts="{{accountsjson}}" data-allowedit="{{allowedit}}" data-numberformat="{{numberformat}}" data-currencysymbol="{{currencysymbol}}" data-nextindex="{{nextindex}}" data-maxrows="{{maxrows}}" data-templateid="{{templateid}}">
-    {{#table}}{{> qtype_accounting/entry_table}}{{/table}}
+    <div class="qtype_accounting-table-scroll">
+        {{#table}}{{> qtype_accounting/entry_table}}{{/table}}
+    </div>
     <div class="qtype_accounting-mobile-view"></div>
 </div>

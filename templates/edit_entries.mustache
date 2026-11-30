@@ -1,0 +1,43 @@
+{{!
+    @template qtype_accounting/edit_entries
+    Correct-answer table. Moodle form controls are moved into the labelled cells by editform/entries.
+    Example context (json): {}
+}}
+<table class="table table-bordered qtype_accounting-edit-table">
+    <colgroup>
+        <col class="qtype_accounting-col-label"><col><col class="qtype_accounting-col-amount">
+        <col class="qtype_accounting-col-actions"><col><col class="qtype_accounting-col-amount">
+        <col class="qtype_accounting-col-actions">
+    </colgroup>
+    <thead>
+        <tr><th></th><th colspan="2">{{#str}}debit, qtype_accounting{{/str}}</th><th></th>
+            <th colspan="2">{{#str}}credit, qtype_accounting{{/str}}</th><th></th></tr>
+        <tr><th>{{#str}}per, qtype_accounting{{/str}}</th><th>{{#str}}account, qtype_accounting{{/str}}</th>
+            <th>{{#str}}amount, qtype_accounting{{/str}}</th><th>{{#str}}an, qtype_accounting{{/str}}</th>
+            <th>{{#str}}account, qtype_accounting{{/str}}</th><th>{{#str}}amount, qtype_accounting{{/str}}</th><th></th></tr>
+    </thead>
+    <tbody></tbody>
+    <tfoot><tr><td></td><td colspan="2"><button type="button" class="btn btn-secondary btn-sm" data-add="debit">
+        + {{#str}}adddebitentry, qtype_accounting{{/str}}</button></td><td></td>
+        <td colspan="2"><button type="button" class="btn btn-secondary btn-sm" data-add="credit">
+        + {{#str}}addcreditentry, qtype_accounting{{/str}}</button></td><td></td></tr></tfoot>
+</table>
+<template data-entry-template>
+    <tr class="qtype_accounting-edit-data-row">
+        <td></td><td data-field="debitaccount"></td><td data-field="debitamount"></td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger" data-delete="debit"
+            aria-label="{{#cleanstr}}deletedebit, qtype_accounting{{/cleanstr}}" title="{{#cleanstr}}deletedebit, qtype_accounting{{/cleanstr}}">
+            {{#pix}}t/delete, core{{/pix}}</button></td>
+        <td data-field="creditaccount"></td><td data-field="creditamount"></td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger" data-delete="credit"
+            aria-label="{{#cleanstr}}deletecredit, qtype_accounting{{/cleanstr}}" title="{{#cleanstr}}deletecredit, qtype_accounting{{/cleanstr}}">
+            {{#pix}}t/delete, core{{/pix}}</button></td>
+    </tr>
+    <tr class="qtype_accounting-edit-weights-row">
+        <td></td><td data-field="weight_debitaccount">{{#str}}weight, qtype_accounting{{/str}}: </td>
+        <td data-field="weight_debitamount">{{#str}}weight, qtype_accounting{{/str}}: </td><td></td>
+        <td data-field="weight_creditaccount">{{#str}}weight, qtype_accounting{{/str}}: </td>
+        <td data-field="weight_creditamount">{{#str}}weight, qtype_accounting{{/str}}: </td><td></td>
+    </tr>
+    <tr class="qtype_accounting-edit-errors"><td colspan="7"></td></tr>
+</template>

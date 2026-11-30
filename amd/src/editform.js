@@ -26,6 +26,8 @@
 
 import * as EntryUtils from 'qtype_accounting/entry_utils';
 import * as Accounts from 'qtype_accounting/editform/accounts';
+import * as Entries from 'qtype_accounting/editform/entries';
+import Notification from 'core/notification';
 
 /** Selector of the amount fields of the entries. */
 const AMOUNTS = 'input[data-accounting-field="debitamount"], input[data-accounting-field="creditamount"]';
@@ -95,4 +97,5 @@ export const init = () => {
     setupAccountCount(form);
     setupAmounts(form);
     Accounts.init(form);
+    Entries.init(form).catch(Notification.exception);
 };

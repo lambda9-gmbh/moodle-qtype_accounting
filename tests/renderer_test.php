@@ -32,6 +32,41 @@ require_once($CFG->dirroot . '/question/type/accounting/tests/helper.php');
  */
 final class renderer_test extends \advanced_testcase {
     /**
+     * Empty responses and empty solutions use the usual incorrect-answer feedback.
+     */
+    public function test_empty_answers_use_normal_incorrect_feedback(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = \context_system::instance();
+        $PAGE->set_context($context);
+        $PAGE->set_url('/question/bank/previewquestion/preview.php');
+        $question = \test_question_maker::make_question('accounting', 'simple_debit_credit');
+        $cases = [
+            [$question->entries, []],
+            [[], $question->get_correct_response()],
+            [[], []],
+        ];
+        foreach ($cases as [$entries, $response]) {
+            $question->entries = $entries;
+            $usage = \question_engine::make_questions_usage_by_activity('core_question_preview', $context);
+            $usage->set_preferred_behaviour('deferredfeedback');
+            $slot = $usage->add_question(clone $question);
+            $usage->start_all_questions();
+            $usage->process_action($slot, $response);
+            $usage->finish_all_questions();
+            $qa = $usage->get_question_attempt($slot);
+            $html = $PAGE->get_renderer('qtype_accounting')->specific_feedback($qa);
+
+            $this->assertEquals(0.0, $qa->get_fraction());
+            $this->assertStringContainsString(get_string('debitincorrect', 'qtype_accounting'), $html);
+            $this->assertStringContainsString(get_string('creditincorrect', 'qtype_accounting'), $html);
+            $this->assertStringNotContainsString(get_string('allcorrect', 'qtype_accounting'), $html);
+            $this->assertStringNotContainsString('alert-success', $html);
+        }
+    }
+
+    /**
      * The side headings of the narrow layout come from the language pack, not from the stylesheet.
      */
     public function test_side_headings_are_translatable(): void {

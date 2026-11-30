@@ -26,22 +26,69 @@ Feature: Create and edit Buchungssatz questions
     And I should see "Correct Answer"
 
   @javascript
-  Scenario: Entries can be added and deleted
+  Scenario: Deleting one side compacts entries and preserves the other side and its weights
     Given I am on the "Course 1" "core_question > course question bank" page logged in as "teacher1"
     When I press "Create a new question ..."
     And I set the field "Accounting Entry" to "1"
     And I click on "Add" "button" in the "Choose a question type to add" "dialogue"
-    Then "debitaccount[1]" "field" should exist
-    And "debitaccount[2]" "field" should not exist
-    When I press "Add Entry"
-    Then "debitaccount[2]" "field" should exist
-    And the field "Question name" matches value ""
-    When I set the field "Question name" to "Kept while editing entries"
-    And I click on "Delete" "button" in the "#fgroup_id_entry_1" "css_element"
-    Then "debitaccount[1]" "field" should not exist
-    And "debitaccount[0]" "field" should exist
-    And "debitaccount[2]" "field" should exist
-    And the field "Question name" matches value "Kept while editing entries"
+    And I set the field "Accounts of this question" to multiline:
+      """
+      Bank
+      Sales
+      """
+    And I set the field "Grading mode" to "Percentage (weighted)"
+    And I set the field "debitaccount[0]" to "Bank"
+    And I set the field "debitamount[0]" to "10"
+    And I set the field "debitaccount[1]" to "Sales"
+    And I set the field "debitamount[1]" to "20"
+    And I set the field "weight_debitaccount[1]" to "3"
+    And I set the field "creditaccount[0]" to "Sales"
+    And I set the field "creditamount[0]" to "30"
+    And I click on "Delete debit entry" "button" in the ".qtype_accounting-edit-data-row[data-entry-index='0']" "css_element"
+    Then the field "debitaccount[0]" matches value "2"
+    And the field "weight_debitaccount[0]" matches value "3"
+    And the field "creditaccount[0]" matches value "2"
+    And "#id_debitaccount_1" "css_element" should not be visible
+    And "#id_creditaccount_1" "css_element" should be visible
+    When I press "+ Add Debit Entry"
+    Then "#id_debitaccount_1" "css_element" should be visible
+    And "#id_creditaccount_1" "css_element" should be visible
+    When I set the field "Grading mode" to "Points (one point per account-amount pair)"
+    Then ".qtype_accounting-edit-weights-row" "css_element" should not be visible
+
+  @javascript
+  Scenario Outline: Deleting an entry preserves populated and empty entries on the other side
+    Given I am on the "Course 1" "core_question > course question bank" page logged in as "teacher1"
+    When I press "Create a new question ..."
+    And I set the field "Accounting Entry" to "1"
+    And I click on "Add" "button" in the "Choose a question type to add" "dialogue"
+    And I set the field "Accounts of this question" to multiline:
+      """
+      Bank
+      Sales
+      """
+    And I set the field "Grading mode" to "Percentage (weighted)"
+    And I set the field "<side>account[0]" to "Bank"
+    And I set the field "<side>amount[0]" to "10"
+    And I set the field "<side>account[1]" to "Sales"
+    And I set the field "<side>amount[1]" to "20"
+    And I set the field "weight_<side>account[1]" to "3"
+    And I set the field "<other>account[0]" to "Sales"
+    And I set the field "<other>amount[0]" to "30"
+    And I set the field "weight_<other>account[0]" to "2"
+    And I click on "Delete <side> entry" "button" in the ".qtype_accounting-edit-data-row[data-entry-index='0']" "css_element"
+    Then the field "<side>account[0]" matches value "2"
+    And the field "weight_<side>account[0]" matches value "3"
+    And the field "<other>account[0]" matches value "2"
+    And the field "weight_<other>account[0]" matches value "2"
+    And "#id_<other>account_1" "css_element" should be visible
+    And the field "<other>account[1]" matches value ""
+    And "#id_<side>account_1" "css_element" should not be visible
+
+    Examples:
+      | side   | other  |
+      | debit  | credit |
+      | credit | debit  |
 
   @javascript
   Scenario: Empty and zero account limits visibly mean all accounts
