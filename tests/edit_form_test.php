@@ -21,25 +21,27 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/edit_question_form.php');
 require_once($CFG->dirroot . '/question/type/accounting/edit_accounting_form.php');
+require_once($CFG->dirroot . '/question/type/accounting/tests/helper.php');
 
-#[\PHPUnit\Framework\Attributes\CoversMethod(\qtype_accounting_edit_form::class, 'get_all_accounts_by_chart')]
-#[\PHPUnit\Framework\Attributes\CoversMethod(\qtype_accounting_edit_form::class, 'add_chart_section')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\qtype_accounting_edit_form::class, 'add_accounts_section')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\qtype_accounting_edit_form::class, 'get_current_accounts')]
 #[\PHPUnit\Framework\Attributes\CoversMethod(\qtype_accounting_edit_form::class, 'validate_available_accounts')]
 #[\PHPUnit\Framework\Attributes\CoversMethod(\qtype_accounting_edit_form::class, 'definition_after_data')]
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_accounting\entry_validator::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_accounting\entries_table_builder::class)]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\qtype_accounting_edit_form::class, 'add_entries_section')]
 /**
  * Tests for the accounting editing form's account data.
  *
  * @package    qtype_accounting
  * @copyright  2026 Hochschule Flensburg / lambda9
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \qtype_accounting_edit_form::get_all_accounts_by_chart
- * @covers     \qtype_accounting_edit_form::add_chart_section
+ * @covers     \qtype_accounting_edit_form::add_accounts_section
+ * @covers     \qtype_accounting_edit_form::get_current_accounts
  * @covers     \qtype_accounting_edit_form::validate_available_accounts
  * @covers     \qtype_accounting_edit_form::definition_after_data
+ * @covers     \qtype_accounting_edit_form::add_display_options_section
  * @covers     \qtype_accounting\entry_validator
- * @covers     \qtype_accounting\entries_table_builder
+ * @covers     \qtype_accounting_edit_form::add_entries_section
  */
 final class edit_form_test extends \advanced_testcase {
     /**
@@ -81,10 +83,9 @@ final class edit_form_test extends \advanced_testcase {
         $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
         $category = $generator->create_question_category(['contextid' => $context->id]);
         $questioncontext = \context::instance_by_id($category->contextid);
-        $chartid = chart_manager::create_chart('Main', $context->id);
-        $account = account_manager::add($chartid, 'Bank');
+        $account = 1;
         $saved = $generator->create_question('accounting', null, [
-            'category' => $category->id, 'chartofaccountsid' => $chartid,
+            'category' => $category->id, 'accounts' => ['Bank'], 'accountkeys' => [],
             'accountsindropdown' => $savedcount,
             'debitaccount' => [$account], 'creditaccount' => [$account],
             'debitamount' => [100], 'creditamount' => [100],
@@ -117,17 +118,13 @@ final class edit_form_test extends \advanced_testcase {
             'name' => 'Account count',
             'questiontext' => ['text' => 'Record the transaction.', 'format' => FORMAT_HTML],
             'defaultmark' => 1, 'penalty' => 0.3333333,
-            'chartofaccountsid' => $chartid, 'numberformat' => 'de',
+            'accounts' => 'Bank', 'accountkeys' => json_encode(['Bank' => 1]), 'numberformat' => 'de',
             'accountsindropdown' => $input ?? get_string('all'),
-            'accounting_js' => 1,
             'debitaccount' => [$account], 'creditaccount' => [$account],
             'debitamount' => [100], 'creditamount' => [100],
         ]);
         $form = new \qtype_accounting_edit_form($url, $question, $category, $contexts);
         $form->set_data(clone $question);
-        if ($expected === 0) {
-            $this->assertSame(get_string('all'), $form->get_submitted_data()->accountsindropdown);
-        }
         $data = $form->get_data();
         if ($expected === null) {
             $this->assertEmpty($data);
@@ -167,85 +164,58 @@ final class edit_form_test extends \advanced_testcase {
     }
 
     /**
-     * Opening an existing question warns immediately if its chart has been deleted.
-     *
-     * @dataProvider chart_state_provider
-     * @param string $state Whether the question has no chart, an existing chart, or a deleted chart.
+     * The editor shows the question's own accounts, also after the template they were copied from is deleted.
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('chart_state_provider')]
-    public function test_opening_question_with_deleted_chart(string $state): void {
-        global $PAGE, $USER;
+    public function test_opening_question_lists_its_accounts(): void {
+        global $PAGE;
         $this->resetAfterTest();
         $this->setAdminUser();
         $PAGE->set_url('/question/bank/editquestion/question.php');
         $course = $this->getDataGenerator()->create_course();
-        $context = \context_course::instance($course->id);
         $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
-        $category = $generator->create_question_category(['contextid' => $context->id]);
+        $category = $generator->create_question_category(['contextid' => \context_course::instance($course->id)->id]);
         $questioncontext = \context::instance_by_id($category->contextid);
-        $question = (object)[
-            'qtype' => 'accounting',
-            'contextid' => $questioncontext->id,
-            'createdby' => $USER->id,
-            'category' => $category->id,
-            'questiontext' => '',
-            'generalfeedback' => '',
-            'beingcopied' => false,
-            'formoptions' => (object)[
-                'mustbeusable' => false, 'repeatelements' => true,
-                'canedit' => true, 'canmove' => false, 'cansaveasnew' => false,
-            ],
+        $template = chart_manager::create_chart('Template', \context_system::instance()->id);
+        account_manager::add($template, 'Cash');
+        $saved = $generator->create_question('accounting', null, [
+            'category' => $category->id, 'accounts' => "Cash\nBank", 'accountkeys' => ['Cash' => 4],
+            'debitaccount' => [5], 'creditaccount' => [4],
+            'debitamount' => [100], 'creditamount' => [100],
+        ]);
+        chart_manager::delete_chart($template);
+
+        $question = \question_bank::load_question_data($saved->id);
+        $question->contextid = $questioncontext->id;
+        $question->beingcopied = false;
+        $question->formoptions = (object)[
+            'mustbeusable' => false, 'repeatelements' => true,
+            'canedit' => true, 'canmove' => false, 'cansaveasnew' => false,
         ];
-        if ($state !== 'none') {
-            $chartid = chart_manager::create_chart('Main', $context->id);
-            $bank = account_manager::add($chartid, 'Bank');
-            $cash = account_manager::add($chartid, 'Cash');
-            $saved = $generator->create_question('accounting', null, [
-                'category' => $category->id, 'chartofaccountsid' => $chartid,
-                'debitaccount' => [$bank], 'creditaccount' => [$cash],
-                'debitamount' => [100], 'creditamount' => [100],
-            ]);
-            if ($state === 'deleted') {
-                chart_manager::delete_chart($chartid);
-            }
-            $question = (object)array_merge((array)$question, (array)\question_bank::load_question_data($saved->id));
-        }
         $form = new \qtype_accounting_edit_form(
             new \moodle_url('/question/bank/editquestion/question.php'),
             $question,
             $category,
             new \core_question\local\bank\question_edit_contexts($questioncontext)
         );
-        $html = $form->render();
-        $message = get_string('err_chartdeleted', 'qtype_accounting');
-        if ($state === 'deleted') {
-            $this->assertStringContainsString($message, $html);
-            $this->assertStringContainsString('role="alert"', $html);
-            $this->assertStringContainsString('name="chartofaccountsid"', $html);
-            $this->assertStringContainsString('100,00', $html);
-        } else {
-            $this->assertStringNotContainsString($message, $html);
-        }
+        $form->set_data(clone $question);
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($form->render());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame("Cash\nBank", trim($xpath->evaluate('string(//textarea[@name="accounts"])')));
+        $this->assertSame('{"Cash":4,"Bank":5}', $xpath->evaluate('string(//input[@name="accountkeys"]/@value)'));
+        $this->assertSame('Bank', $xpath->evaluate('string(//select[@name="debitaccount[0]"]/option[@selected])'));
+        $this->assertSame('Cash', $xpath->evaluate('string(//select[@name="creditaccount[0]"]/option[@selected])'));
+        $this->assertSame('100,00', $xpath->evaluate('string(//input[@name="debitamount[0]"]/@value)'));
     }
 
     /**
-     * Cover new questions, intact charts, and deleted charts.
-     *
-     * @return array Chart states.
-     */
-    public static function chart_state_provider(): array {
-        return [['none'], ['existing'], ['deleted']];
-    }
-
-    /**
-     * Deleted saved rows must not be filled back in from question defaults on submit.
+     * A saved entry deleted with its delete button is neither shown nor saved again.
      *
      * @dataProvider deleted_row_provider
-     * @param int $remainingindex Index of the row retained in the editor.
-     * @param bool $javascript Submit canonical or no-JavaScript display fields.
+     * @param int $remainingindex Index of the entry retained in the editor.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('deleted_row_provider')]
-    public function test_deleted_saved_row_stays_deleted(int $remainingindex, bool $javascript): void {
+    public function test_deleted_saved_row_stays_deleted(int $remainingindex): void {
         global $DB, $PAGE;
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -255,12 +225,10 @@ final class edit_form_test extends \advanced_testcase {
         $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
         $category = $generator->create_question_category(['contextid' => $context->id]);
         $questioncontext = \context::instance_by_id($category->contextid);
-        $chartid = chart_manager::create_chart('Main', $context->id);
-        $bank = account_manager::add($chartid, 'Bank');
-        $cash = account_manager::add($chartid, 'Cash');
+        [$bank, $cash] = [1, 2];
         $saved = $generator->create_question('accounting', null, [
             'category' => $category->id,
-            'chartofaccountsid' => $chartid,
+            'accounts' => ['Bank', 'Cash'], 'accountkeys' => [],
             'debitaccount' => [$bank, $bank], 'creditaccount' => [$cash, $cash],
             'debitamount' => [100, 200], 'creditamount' => [100, 200],
         ]);
@@ -272,20 +240,17 @@ final class edit_form_test extends \advanced_testcase {
             'canedit' => true, 'canmove' => false, 'cansaveasnew' => false,
         ];
         $amount = $remainingindex === 0 ? 100 : 200;
-        $submission = [
+        \qtype_accounting_edit_form::mock_submit([
             'category' => $category->id . ',' . $questioncontext->id,
             'name' => 'Deleted row',
             'questiontext' => ['text' => 'Record the transaction.', 'format' => FORMAT_HTML],
             'defaultmark' => 1, 'penalty' => 0.3333333,
-            'chartofaccountsid' => $chartid, 'numberformat' => 'de',
-            'accounting_js' => (int)$javascript, 'accounting_displayformat' => 'de',
-        ];
-        foreach (['debit' => $bank, 'credit' => $cash] as $side => $account) {
-            $suffix = $javascript ? '' : '_display';
-            $submission[$side . 'account' . $suffix] = [$remainingindex => $account];
-            $submission[$side . 'amount' . $suffix] = [$remainingindex => $javascript ? $amount : $amount . ',00'];
-        }
-        \qtype_accounting_edit_form::mock_submit($submission);
+            'accounts' => "Bank\nCash", 'accountkeys' => json_encode(['Bank' => 1, 'Cash' => 2]), 'numberformat' => 'de',
+            'noentries' => 2,
+            'deleteentry-hidden' => [1 - $remainingindex => 1],
+            'debitaccount' => [$remainingindex => $bank], 'creditaccount' => [$remainingindex => $cash],
+            'debitamount' => [$remainingindex => $amount . ',00'], 'creditamount' => [$remainingindex => $amount . ',00'],
+        ]);
         $form = new \qtype_accounting_edit_form(
             new \moodle_url('/question/bank/editquestion/question.php'),
             $question,
@@ -294,11 +259,15 @@ final class edit_form_test extends \advanced_testcase {
         );
         // The real editor supplies saved defaults after constructing the submitted form.
         $form->set_data(clone $question);
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($form->render());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(0, $xpath->query('//select[@name="debitaccount[' . (1 - $remainingindex) . ']"]')->length);
         $data = $form->get_data();
         $this->assertNotFalse($data);
         foreach (['debit', 'credit'] as $side) {
-            $this->assertEmpty($data->{$side . 'account'}[1 - $remainingindex] ?? '');
-            $this->assertEmpty($data->{$side . 'amount'}[1 - $remainingindex] ?? '');
+            $this->assertArrayNotHasKey(1 - $remainingindex, $data->{$side . 'account'});
+            $this->assertSame(amount_helper::decimal_amount($amount * 100), $data->{$side . 'amount'}[$remainingindex]);
         }
         $data->id = $saved->id;
         $data->context = $context;
@@ -311,12 +280,12 @@ final class edit_form_test extends \advanced_testcase {
     }
 
     /**
-     * Cover deletion of either saved row with and without JavaScript.
+     * Cover deletion of either saved entry.
      *
      * @return array Submission variants.
      */
     public static function deleted_row_provider(): array {
-        return [[0, true], [1, true], [0, false], [1, false]];
+        return [[0], [1]];
     }
 
     /**
@@ -348,256 +317,339 @@ final class edit_form_test extends \advanced_testcase {
     }
 
     /**
-     * Rendering saved one-sided entries must not add an amount on the absent side.
+     * Create a question category in a new course's question bank.
+     *
+     * @return \stdClass The question category.
      */
-    public function test_saved_one_sided_entry_keeps_absent_amount_empty(): void {
-        $html = (new entries_table_builder())->build_table(
-            ['' => 'Select', 12 => 'Bank'],
-            ['' => 'Select', 14 => 'Cash'],
-            1,
-            [(object)['debitaccountid' => 12, 'debitamount' => '12.5000', 'creditaccountid' => 0, 'creditamount' => '0.0000']],
-            'de'
-        );
-        $dom = new \DOMDocument();
-        @$dom->loadHTML($html);
-        $xpath = new \DOMXPath($dom);
-        $this->assertSame('12,50', $xpath->evaluate('string(//input[@name="debitamount_display[0]"]/@value)'));
-        $this->assertSame('', $xpath->evaluate('string(//input[@name="creditamount_display[0]"]/@value)'));
+    protected function create_category(): \stdClass {
+        global $PAGE;
+        $PAGE->set_url('/question/bank/editquestion/question.php');
+        $course = $this->getDataGenerator()->create_course();
+        $context = \qtype_accounting_test_helper::question_bank_context($course);
+        return $this->getDataGenerator()->get_plugin_generator('core_question')
+            ->create_question_category(['contextid' => $context->id]);
     }
 
     /**
-     * A failed submission restores the chart, sparse rows, amounts, and weights.
+     * Create a question form.
      *
-     * @dataProvider failed_submission_provider
-     * @param string $format Submitted display format.
-     * @param bool $existing Whether the form starts with saved options and entries.
-     * @param bool $javascript Whether canonical fields or ordinary display controls are submitted.
+     * @param \stdClass $category The question category.
+     * @param \stdClass|null $question The question, or null for a new question.
+     * @return array The form and the completed question.
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('failed_submission_provider')]
-    public function test_failed_submission_preserves_custom_controls(
-        string $format,
-        bool $existing,
-        bool $javascript = true
-    ): void {
-        global $PAGE, $USER;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $PAGE->set_url('/question/bank/editquestion/question.php');
-        $course = $this->getDataGenerator()->create_course();
-        $context = \context_course::instance($course->id);
-        $category = $this->getDataGenerator()->get_plugin_generator('core_question')
-            ->create_question_category(['contextid' => $context->id]);
-        $questioncontext = \context::instance_by_id($category->contextid);
-        $chartid = chart_manager::create_chart('Main', $context->id);
-        $bank = account_manager::add($chartid, 'Bank');
-        $cash = account_manager::add($chartid, 'Cash');
-        $submitted = [
-            'category' => $category->id . ',' . $questioncontext->id,
-            'name' => 'Missing amounts',
-            'accountsindropdown' => $existing ? '0' : '',
-            'questiontext' => ['text' => 'Record the transaction.', 'format' => FORMAT_HTML],
-            'defaultmark' => 1,
-            'penalty' => 0.3333333,
-            'chartofaccountsid' => $chartid,
-            'numberformat' => $format,
-            'accounting_js' => (int)$javascript,
-            'accounting_displayformat' => $format,
-            'debitaccount' => [0 => $bank, 1 => '', 24 => $bank, 46 => $cash],
-            'creditaccount' => [0 => $cash, 1 => '', 24 => '', 46 => $bank],
-            'debitamount' => [0 => '', 1 => '', 24 => '12.50', 46 => '0'],
-            'creditamount' => [0 => '', 1 => '', 24 => '', 46 => '0'],
-            'weight_debitaccount' => [0 => 3, 24 => 2],
-        ];
-        if (!$javascript) {
-            foreach (['debit', 'credit'] as $side) {
-                $submitted[$side . 'account_display'] = $submitted[$side . 'account'];
-                $submitted[$side . 'amount_display'] = array_map(static function ($value) use ($format) {
-                    return $value === '' ? '' : amount_helper::format_amount((float)$value, $format);
-                }, $submitted[$side . 'amount']);
-                unset($submitted[$side . 'account'], $submitted[$side . 'amount']);
-            }
-            $submitted['weight_debitaccount_display'] = $submitted['weight_debitaccount'];
-            unset($submitted['weight_debitaccount']);
-        }
-        \qtype_accounting_edit_form::mock_submit($submitted);
-        $question = (object)[
+    protected function create_form(\stdClass $category, ?\stdClass $question = null): array {
+        global $USER;
+        $context = \context::instance_by_id($category->contextid);
+        $question = (object)((array)($question ?? new \stdClass()) + [
             'qtype' => 'accounting',
-            'contextid' => $questioncontext->id,
+            'contextid' => $context->id,
             'createdby' => $USER->id,
             'category' => $category->id,
             'questiontext' => '',
             'generalfeedback' => '',
             'formoptions' => (object)['mustbeusable' => false, 'repeatelements' => true],
-        ];
-        if ($existing) {
-            $otherchartid = chart_manager::create_chart('Previous chart', $context->id);
-            $otheraccountid = account_manager::add($otherchartid, 'Previous account');
-            $question->options = (object)[
-                'chartofaccountsid' => $otherchartid,
-                'numberformat' => $format === 'de' ? 'us' : 'de',
-                'entries' => [(object)[
-                    'debitaccountid' => $otheraccountid,
-                    'creditaccountid' => $otheraccountid,
-                    'debitamount' => 100,
-                    'creditamount' => 100,
-                ]],
-            ];
-        }
+        ]);
         $form = new \qtype_accounting_edit_form(
             new \moodle_url('/question/bank/editquestion/question.php'),
             $question,
             $category,
-            new \core_question\local\bank\question_edit_contexts($questioncontext)
+            new \core_question\local\bank\question_edit_contexts($context)
         );
-        $this->assertFalse($form->is_validated());
-        $submitteddata = $form->get_submitted_data();
-        $this->assertEquals(12.5, $submitteddata->debitamount[24]);
-        $this->assertEquals($cash, $submitteddata->debitaccount[46]);
-        $html = $form->render();
-        $this->assertStringContainsString(get_string('err_debitamountrequired', 'qtype_accounting'), $html);
-        $this->assertStringContainsString(get_string('err_creditamountrequired', 'qtype_accounting'), $html);
-        $dom = new \DOMDocument();
-        @$dom->loadHTML($html);
-        $xpath = new \DOMXPath($dom);
-        $this->assertSame(
-            get_string('all'),
-            $xpath->evaluate('string(//input[@name="accountsindropdown"]/@value)')
-        );
-        foreach (['debit', 'credit'] as $side) {
-            $input = $xpath->query('//input[@name="' . $side . 'amount_display[0]"]')->item(0);
-            $this->assertStringContainsString('is-invalid', $input->getAttribute('class'));
-            $this->assertSame('true', $input->getAttribute('aria-invalid'));
-            $feedbackid = $input->getAttribute('aria-describedby');
-            $feedback = $xpath->query('//div[@id="' . $feedbackid . '"]')->item(0);
-            $this->assertNotNull($feedback);
-            $this->assertStringContainsString('form-control-feedback invalid-feedback', $feedback->getAttribute('class'));
-            $this->assertSame(get_string('err_' . $side . 'amountrequired', 'qtype_accounting'), $feedback->textContent);
-        }
-        $this->assertSame('Main', $xpath->evaluate('string(//select[@name="chartofaccountsid"]/option[@selected])'));
-        $this->assertSame('Bank', $xpath->evaluate('string(//select[@name="debitaccount_display[0]"]/option[@selected])'));
-        $this->assertSame('Cash', $xpath->evaluate('string(//select[@name="creditaccount_display[0]"]/option[@selected])'));
-        $this->assertSame('', $xpath->evaluate('string(//input[@name="debitamount_display[0]"]/@value)'));
-        $this->assertSame('3', $xpath->evaluate('string(//select[@name="weight_debitaccount_display[0]"]/option[@selected])'));
-        $this->assertSame('Bank', $xpath->evaluate('string(//select[@name="debitaccount_display[1]"]/option[@selected])'));
-        $amount = $format === 'de' ? '12,50' : '12.50';
-        $this->assertSame($amount, $xpath->evaluate('string(//input[@name="debitamount_display[1]"]/@value)'));
-        $this->assertSame('2', $xpath->evaluate('string(//select[@name="weight_debitaccount_display[1]"]/option[@selected])'));
-        $zero = $format === 'de' ? '0,00' : '0.00';
-        $this->assertSame($zero, $xpath->evaluate('string(//input[@name="debitamount_display[2]"]/@value)'));
-        $this->assertSame($zero, $xpath->evaluate('string(//input[@name="creditamount_display[2]"]/@value)'));
-        $rows = $xpath->query('//tbody[@id="qtype_accounting-entries-body"]/tr[contains(@class, "entry-row")]');
-        $this->assertSame(3, $rows->length);
+        return [$form, $question];
     }
 
     /**
-     * Cover new and previously populated forms in both display formats.
+     * Render a form and return an XPath for its HTML.
+     *
+     * @param \qtype_accounting_edit_form $form The form.
+     * @return \DOMXPath The XPath.
+     */
+    protected function render_form(\qtype_accounting_edit_form $form): \DOMXPath {
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($form->render());
+        return new \DOMXPath($dom);
+    }
+
+    /**
+     * Disabling the site setting showpercolumn replaces the "Dr." and "Per" labels of the entries with the side names.
+     */
+    public function test_show_per_column_setting(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $category = $this->create_category();
+        $labels = fn() => array_map(
+            fn($node) => $node->textContent,
+            iterator_to_array($this->render_form($this->create_form($category)[0])
+                ->query('//span[contains(@class, "qtype_accounting-edit-label")]'))
+        );
+        $per = get_string('per', 'qtype_accounting');
+        $an = get_string('an', 'qtype_accounting');
+        // Two entries with a label on each side.
+        $this->assertSame([$per, $an, $per, $an], $labels());
+        set_config('showpercolumn', 0, 'qtype_accounting');
+        $debit = get_string('debit', 'qtype_accounting');
+        $credit = get_string('credit', 'qtype_accounting');
+        $this->assertSame([$debit, $credit, $debit, $credit], $labels());
+    }
+
+    /**
+     * Saved amounts are shown in the question's number format; the absent side of a one-sided entry stays empty.
+     */
+    public function test_saved_one_sided_entry_keeps_absent_amount_empty(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $question = (object)['options' => (object)[
+            'accounts' => [12 => (object)['accountkey' => 12, 'accountname' => 'Bank', 'sortorder' => 0]],
+            'numberformat' => 'de',
+            'entries' => [(object)[
+                'debitaccountid' => 12, 'debitamount' => '1234.5000', 'creditaccountid' => null, 'creditamount' => '0.0000',
+                'weight_debitaccount' => 2, 'weight_debitamount' => 1, 'weight_creditaccount' => 1, 'weight_creditamount' => 1,
+            ]],
+        ]];
+        [$form, $question] = $this->create_form($this->create_category(), $question);
+        $form->set_data($question);
+        $xpath = $this->render_form($form);
+        $this->assertSame('1.234,50', $xpath->evaluate('string(//input[@name="debitamount[0]"]/@value)'));
+        $this->assertSame('', $xpath->evaluate('string(//input[@name="creditamount[0]"]/@value)'));
+        $this->assertSame('2', $xpath->evaluate('string(//select[@name="weight_debitaccount[0]"]/option[@selected]/@value)'));
+        // A saved question shows its entries, at least two.
+        $this->assertSame(2, $xpath->query('//select[starts-with(@name, "debitaccount[")]')->length);
+    }
+
+    /**
+     * A failed submission keeps the entered entries and shows the errors at the affected entry.
+     *
+     * @dataProvider failed_submission_provider
+     * @param string $format Submitted number format.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failed_submission_provider')]
+    public function test_failed_submission_preserves_entries(string $format): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $amount = $format === 'de' ? '12,50' : '12.50';
+        $category = $this->create_category();
+        \qtype_accounting_edit_form::mock_submit([
+            'category' => $category->id . ',' . $category->contextid,
+            'name' => 'Missing amounts',
+            'questiontext' => ['text' => 'Record the transaction.', 'format' => FORMAT_HTML],
+            'defaultmark' => 1,
+            'penalty' => 0.3333333,
+            'accounts' => "Bank\nCash",
+            'accountkeys' => '[]',
+            'numberformat' => $format,
+            'noentries' => 3,
+            'debitaccount' => [1, 1, 2],
+            'creditaccount' => [2, 0, 1],
+            'debitamount' => ['', $amount, '5'],
+            'creditamount' => ['', '', '5'],
+            'weight_debitaccount' => [3, 2, 1],
+        ]);
+        [$form] = $this->create_form($category);
+        $this->assertFalse($form->is_validated());
+        $xpath = $this->render_form($form);
+        $html = $xpath->document->saveHTML();
+        $this->assertStringContainsString(get_string('err_debitamountrequired', 'qtype_accounting'), $html);
+        $this->assertStringContainsString(get_string('err_creditamountrequired', 'qtype_accounting'), $html);
+        $this->assertStringContainsString(get_string('err_balancemismatch', 'qtype_accounting'), $html);
+        $this->assertSame("Bank\nCash", trim($xpath->evaluate('string(//textarea[@name="accounts"])')));
+        $this->assertSame('Bank', $xpath->evaluate('string(//select[@name="debitaccount[0]"]/option[@selected])'));
+        $this->assertSame('Cash', $xpath->evaluate('string(//select[@name="creditaccount[0]"]/option[@selected])'));
+        $this->assertSame($amount, $xpath->evaluate('string(//input[@name="debitamount[1]"]/@value)'));
+        $this->assertSame('3', $xpath->evaluate('string(//select[@name="weight_debitaccount[0]"]/option[@selected])'));
+        $this->assertSame('2', $xpath->evaluate('string(//select[@name="weight_debitaccount[1]"]/option[@selected])'));
+        $this->assertSame(3, $xpath->query('//select[starts-with(@name, "debitaccount[")]')->length);
+    }
+
+    /**
+     * Amounts are read in the submitted number format and saved as decimal numbers.
+     */
+    public function test_amounts_follow_number_format(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $category = $this->create_category();
+        foreach (['de' => '1.234,50', 'us' => '1,234.50'] as $format => $amount) {
+            \qtype_accounting_edit_form::mock_submit([
+                'category' => $category->id . ',' . $category->contextid,
+                'name' => 'Amounts',
+                'questiontext' => ['text' => 'Record the transaction.', 'format' => FORMAT_HTML],
+                'defaultmark' => 1,
+                'penalty' => 0.3333333,
+                'accounts' => "Bank\nCash",
+                'accountkeys' => '[]',
+                'numberformat' => $format,
+                'noentries' => 2,
+                'debitaccount' => [1, 0],
+                'creditaccount' => [2, 0],
+                'debitamount' => [$amount, ''],
+                'creditamount' => [$amount, ''],
+            ]);
+            [$form] = $this->create_form($category);
+            $data = $form->get_data();
+            $this->assertNotEmpty($data, $format);
+            $this->assertSame('1234.50', $data->debitamount[0]);
+            $this->assertSame('1234.50', $data->creditamount[0]);
+            $this->assertSame('', $data->debitamount[1]);
+        }
+    }
+
+    /**
+     * The site setting showaccountsindropdown hides the option but keeps a saved value.
+     */
+    public function test_show_accounts_in_dropdown_setting(): void {
+        global $PAGE, $USER;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/question/bank/editquestion/question.php');
+        $course = $this->getDataGenerator()->create_course();
+        if (\core_component::get_component_directory('mod_qbank') === null) {
+            $bankcontext = \context_course::instance($course->id);
+        } else {
+            $qbank = $this->getDataGenerator()->create_module('qbank', ['course' => $course->id]);
+            $bankcontext = \context_module::instance($qbank->cmid);
+        }
+        $category = $this->getDataGenerator()->get_plugin_generator('core_question')
+            ->create_question_category(['contextid' => $bankcontext->id]);
+        $render = function () use ($bankcontext, $category, $USER): \DOMXPath {
+            $question = (object)[
+                'qtype' => 'accounting',
+                'contextid' => $bankcontext->id,
+                'createdby' => $USER->id,
+                'category' => $category->id,
+                'questiontext' => '',
+                'generalfeedback' => '',
+                'formoptions' => (object)['mustbeusable' => false, 'repeatelements' => true],
+                'options' => (object)[
+                    'accountsindropdown' => 3,
+                    'numberformat' => 'de',
+                    'entries' => [],
+                ],
+            ];
+            $form = new \qtype_accounting_edit_form(
+                new \moodle_url('/question/bank/editquestion/question.php'),
+                $question,
+                $category,
+                new \core_question\local\bank\question_edit_contexts($bankcontext)
+            );
+            $form->set_data($question);
+            $dom = new \DOMDocument();
+            @$dom->loadHTML($form->render());
+            return new \DOMXPath($dom);
+        };
+
+        $xpath = $render();
+        $this->assertSame('text', $xpath->evaluate('string(//input[@name="accountsindropdown"]/@type)'));
+        $this->assertSame('3', $xpath->evaluate('string(//input[@name="accountsindropdown"]/@value)'));
+
+        set_config('showaccountsindropdown', 0, 'qtype_accounting');
+        $xpath = $render();
+        $this->assertSame('hidden', $xpath->evaluate('string(//input[@name="accountsindropdown"]/@type)'));
+        $this->assertSame('3', $xpath->evaluate('string(//input[@name="accountsindropdown"]/@value)'));
+        $this->assertStringNotContainsString(
+            get_string('accountsindropdown', 'qtype_accounting'),
+            $xpath->document->saveHTML()
+        );
+    }
+
+    /**
+     * Cover both number formats.
      *
      * @return array Submission variants.
      */
     public static function failed_submission_provider(): array {
         return [
-            'new German' => ['de', false],
-            'new US' => ['us', false],
-            'existing German' => ['de', true],
-            'existing US' => ['us', true],
-            'no JavaScript German' => ['de', false, false],
-            'no JavaScript US' => ['us', true, false],
+            'German' => ['de'],
+            'US' => ['us'],
         ];
     }
 
     /**
-     * Reject stale chart IDs and accounts that no longer belong to the selected chart.
+     * The account list must be valid, and entries may only use accounts of the list.
      */
-    public function test_stale_account_validation(): void {
-        $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
-        $context = \context_course::instance($course->id);
-        $chartid = chart_manager::create_chart('Main', $context->id);
-        $accountid = account_manager::add($chartid, 'Bank');
-        $otherchartid = chart_manager::create_chart('Other', $context->id);
-        $otheraccountid = account_manager::add($otherchartid, 'Cash');
+    public function test_account_list_validation(): void {
         $form = $this->getMockBuilder(\qtype_accounting_edit_form::class)
             ->disableOriginalConstructor()->onlyMethods([])->getMock();
-        $form->context = $context;
+        $property = new \ReflectionProperty(\qtype_accounting_edit_form::class, 'question');
+        $property->setAccessible(true);
+        $property->setValue($form, (object)['options' => (object)['accounts' => [
+            4 => (object)['accountkey' => 4, 'accountname' => 'Bank', 'sortorder' => 0],
+        ]]]);
         $method = new \ReflectionMethod(\qtype_accounting_edit_form::class, 'validate_available_accounts');
         $method->setAccessible(true);
-        $data = ['chartofaccountsid' => $chartid, 'debitaccount' => [$accountid]];
+
+        // Bank keeps its key 4, Cash gets the next free key.
+        $data = ['accounts' => " Bank \n\nCash", 'debitaccount' => [4], 'creditaccount' => [5]];
         $this->assertSame([], $method->invoke($form, $data, []));
-        $data['creditaccount'] = [$otheraccountid];
+        $data['creditaccount'] = [6];
         $this->assertArrayHasKey('balancevalidation', $method->invoke($form, $data, []));
-        unset($data['creditaccount']);
-        account_manager::delete($accountid);
+        $data['accounts'] = "Cash";
+        $data['creditaccount'] = [5];
         $this->assertArrayHasKey('balancevalidation', $method->invoke($form, $data, []));
-        chart_manager::delete_chart($chartid);
-        $this->assertArrayHasKey('chartofaccountsid', $method->invoke($form, $data, []));
+        $data['accounts'] = "Bank\nBank";
+        $this->assertSame(
+            get_string('err_accountduplicate', 'qtype_accounting', 'Bank'),
+            $method->invoke($form, $data, [])['accounts']
+        );
+        $data['accounts'] = str_repeat('x', 256);
+        $this->assertArrayHasKey('accounts', $method->invoke($form, $data, []));
     }
 
     /**
-     * Read the account data without constructing the unrelated form UI.
-     *
-     * @param \context $context The form context.
-     * @return array Accounts keyed by chart and account IDs.
+     * Accounts can be copied from a site template or from another question of the same question bank only.
      */
-    private function get_accounts(\context $context): array {
-        $form = $this->getMockBuilder(\qtype_accounting_edit_form::class)
-            ->disableOriginalConstructor()->onlyMethods([])->getMock();
-        $form->context = $context;
-        $method = new \ReflectionMethod(\qtype_accounting_edit_form::class, 'get_all_accounts_by_chart');
-        $method->setAccessible(true);
-        return $method->invoke($form);
-    }
-
-    /**
-     * Preserve chart order, account-name order, empty charts, IDs, and course isolation.
-     */
-    public function test_accounts_grouped_and_sorted_in_course(): void {
+    public function test_copy_accounts(): void {
+        global $PAGE, $USER;
         $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/question/bank/editquestion/question.php');
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
         $course = $this->getDataGenerator()->create_course();
-        $context = \context_course::instance($course->id);
-        $zchart = chart_manager::create_chart('Zulu', $context->id);
-        $emptychart = chart_manager::create_chart('Empty', $context->id);
-        $achart = chart_manager::create_chart('Alpha', $context->id);
-        $zaccount = account_manager::add($achart, 'Zulu account', 0);
-        $aaccount = account_manager::add($achart, 'Alpha account', 1);
-        $otheraccount = account_manager::add($zchart, 'Alpha account', 0);
-        $outsidechart = chart_manager::create_chart('Outside', \context_system::instance()->id);
-        account_manager::add($outsidechart, 'Hidden account', 0);
+        $context = \qtype_accounting_test_helper::question_bank_context($course);
+        $category = $generator->create_question_category(['contextid' => $context->id]);
+        $template = chart_manager::create_chart('Template', \context_system::instance()->id);
+        account_manager::add($template, 'Template B', 1);
+        account_manager::add($template, 'Template A', 0);
+        $sibling = $generator->create_question('accounting', null, [
+            'category' => $category->id, 'name' => 'Sibling', 'accounts' => ['Sibling account'], 'accountkeys' => [],
+            'debitaccount' => [1], 'creditaccount' => [1],
+        ]);
+        $othercourse = $this->getDataGenerator()->create_course();
+        $othercategory = $generator->create_question_category([
+            'contextid' => \qtype_accounting_test_helper::question_bank_context($othercourse)->id,
+        ]);
+        $outsider = $generator->create_question('accounting', null, [
+            'category' => $othercategory->id, 'accounts' => ['Outside account'], 'accountkeys' => [],
+            'debitaccount' => [1], 'creditaccount' => [1],
+        ]);
 
-        $this->assertSame([
-            $achart => [$aaccount => 'Alpha account', $zaccount => 'Zulu account'],
-            $emptychart => [],
-            $zchart => [$otheraccount => 'Alpha account'],
-        ], $this->get_accounts($context));
-    }
+        $render = function (string $source) use ($category, $context, $USER): \DOMXPath {
+            \qtype_accounting_edit_form::mock_submit([
+                'category' => $category->id . ',' . $context->id, 'accounts' => 'Own account',
+                'copyaccounts' => 1, 'copyaccountsfrom' => $source,
+            ]);
+            $form = new \qtype_accounting_edit_form(
+                new \moodle_url('/question/bank/editquestion/question.php'),
+                (object)[
+                    'qtype' => 'accounting', 'contextid' => $context->id, 'createdby' => $USER->id,
+                    'category' => $category->id, 'questiontext' => '', 'generalfeedback' => '',
+                    'formoptions' => (object)['mustbeusable' => false, 'repeatelements' => true],
+                ],
+                $category,
+                new \core_question\local\bank\question_edit_contexts($context)
+            );
+            $dom = new \DOMDocument();
+            @$dom->loadHTML($form->render());
+            return new \DOMXPath($dom);
+        };
 
-    /**
-     * No course charts or a context without a course must produce an empty result.
-     */
-    public function test_no_available_charts(): void {
-        $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
-        $this->assertSame([], $this->get_accounts(\context_course::instance($course->id)));
-        $chartid = chart_manager::create_chart('System chart', \context_system::instance()->id);
-        account_manager::add($chartid, 'Bank');
-        $this->assertSame([], $this->get_accounts(\context_system::instance()));
-    }
-
-    /**
-     * Loading accounts must use one chart read and one account read, regardless of chart count.
-     */
-    public function test_accounts_use_bounded_reads(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
-        $context = \context_course::instance($course->id);
-        for ($i = 0; $i < 10; $i++) {
-            $chartid = chart_manager::create_chart('Chart ' . $i, $context->id);
-            account_manager::add($chartid, 'Bank');
-        }
-        $before = $DB->perf_get_reads();
-        $accounts = $this->get_accounts($context);
-        $reads = $DB->perf_get_reads() - $before;
-        $this->assertCount(10, $accounts);
-        $this->assertEquals(2, $reads);
+        $xpath = $render('t-' . $template);
+        $this->assertSame("Template A\nTemplate B", trim($xpath->evaluate('string(//textarea[@name="accounts"])')));
+        $this->assertSame('Template A', $xpath->evaluate('string(//select[@name="debitaccount[0]"]/option[2])'));
+        $this->assertSame('Sibling', trim(explode(':', $xpath->evaluate(
+            'string(//select[@name="copyaccountsfrom"]/optgroup[2]/option[1])'
+        ))[1] ?? ''));
+        $xpath = $render('q-' . $sibling->id);
+        $this->assertSame('Sibling account', trim($xpath->evaluate('string(//textarea[@name="accounts"])')));
+        $xpath = $render('q-' . $outsider->id);
+        $this->assertSame('Own account', trim($xpath->evaluate('string(//textarea[@name="accounts"])')));
     }
 }

@@ -8,15 +8,41 @@ and the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Added
+- Events when chart of accounts templates are created, changed (including their accounts) or deleted.
+- Points grading mode: one point per account-amount pair, with the default mark derived from the correct answer, site-wide rules for strict pairs and accounts without amounts, and a point deduction per extra account.
+- Chart of accounts templates managed on the plugin settings page; teachers copy their accounts into questions with **Copy accounts from**, which also offers the other questions of the same question bank.
+- Site settings to hide the leading "Dr." / "Per" column, set the minimum width of the amount inputs, and hide the "Number of additional accounts in selection list" option.
+- Selectable currency symbol (€, $, £, CHF or none) after the amount fields, in the review and in the correct answer, with a site default.
 - ODS chart uploads and account imports, reading column A of the first worksheet with the same header and duplicate handling as CSV imports.
 - GitHub Actions checks for Moodle 4.5 and 5.1 on MariaDB and PostgreSQL, using the standard Moodle Plugin CI setup. Added number-format, restore-attempt, hint-option, no-JavaScript form, and atomic-import regressions.
 - Working interactive hint options for clearing incorrect fields and showing correct parts, random-question selection, and response-analysis classifications.
 - Native Android testing helper for the official Moodle 5.2.1 APK, with a dedicated emulator, local server connection, and DE/US sample quizzes.
 - Moodle App question handler with debit/credit entry cards, multiple entries, local-answer restoration, explicit clearing of deleted entries, and read-only review. Deployment requires a Moodle upgrade/cache purge and refreshing the site's app session.
-- Chart management opens in a desktop overlay from the question editor and automatically refreshes chart and account options on close while preserving unsaved question entries. The overlay protects unfinished chart edits and waits for saves to complete.
-- Charts of accounts can now be created directly in Moodle by entering a name, then adding accounts in the existing editor without uploading a CSV file.
+- Chart of accounts templates can be created directly in Moodle by entering a name, then adding accounts in the editor without uploading a CSV file.
+
+### Changed
+- Template pages use Moodle's building blocks: templates and their accounts are renamed in place, accounts are added in a modal form, deletions are confirmed in modals, and the lists are Mustache templates.
+- Requires Moodle 4.5.2, which provides the question identity hash API used to avoid duplicate questions on restore (MDL-83541).
+- Each question version has its own account list (`qtype_accounting_qaccounts`), entered in the question form one account per line. Changing a template, another question or a later version no longer changes existing questions, their correct answers or their attempts. Accounts keep their key across versions while their name is unchanged; regrading with another version is refused if that version does not keep every account. The upgrade copies each course chart's accounts into the questions using it, with the former account IDs as keys, so correct answers and saved attempts stay valid; course charts are then removed and site-wide charts remain as templates. Backups and XML exports of earlier versions are imported the same way.
+- The correct answer in the question form uses Moodle's form API: one repeated group per entry with debit and credit account and amount, a weights group, **Add Entry** and a **Delete** button per entry (`repeat_elements`). The hand-built entry table, its JSON configuration, the hidden-field synchronisation and the no-JavaScript fallback controls are gone; amounts are entered in the question's number format, and JavaScript only updates the account options while the account list is edited and formats the amounts.
+- GitHub Actions also run the full check suite against Moodle 5.2 and 5.3 on MariaDB and PostgreSQL.
+- The booking table, the correct answer and the feedback summary are rendered from Mustache templates (renderables in `classes/output/`), so themes can override them. The HTML structure used by the JavaScript and the Moodle App is unchanged.
+
+### Removed
+- The Dockerised development environment in `dev/` and the CI steps that depended on it; README and CONTRIBUTING describe the standard Moodle Plugin CI workflow instead.
+- Course charts of accounts with their management pages in the course, the capability `qtype/accounting:managecharts`, and the chart selection in the question form; questions have their own accounts instead.
 
 ### Fixed
+- Template downloads quote account names containing commas, quotes or line breaks as CSV fields, and imports read such quoted names back.
+- Numeric account names such as `1200` are kept as text when importing Moodle XML.
+- Card view labels are linked to their controls, delete buttons there have accessible names, and account selects use the full card width.
+- Delete buttons have accessible names ("Delete debit entry", "Delete credit entry"), and reviewed fields state their correctness for screen readers instead of by colour alone.
+- Template changes (rename, add or edit accounts) are only accepted as form submissions, and template downloads use Moodle's file delivery.
+- Attempts keep the points-mode grading rules (strict pairs, accounts without amounts) that applied when they started, so changing these site settings no longer changes the grades of existing attempts on regrade.
+- The Debit and Credit headings of the narrow table layout are translated instead of being fixed English text in the stylesheet.
+- The student entry table stays inside the content area and switches to cards when the question is narrow, e.g. next to open drawers.
+- Students can no longer delete the last entry of the debit or credit side.
+- Delete buttons fit the narrow table columns, and the chart editor no longer uses Bootstrap 4 classes removed in Bootstrap 5.
 - Updated question-form and restore fixtures for Moodle 5.1 module question banks, preserving per-bank identity and account-mapping assertions. Tests use the current XML parser and PHPUnit attribute metadata while remaining compatible with Moodle 4.5/PHPUnit 9.
 - Local Grunt checks build a container-native snapshot to avoid Docker Desktop file-size races during backup. Behat question fixtures keep charts in the owning course when question categories live in a Moodle 5.1 question-bank module context.
 - Local source scanners now inspect a complete working-tree snapshot and share explicit development/dependency exclusions with GitHub. Both runners verify scanner scope before linting; scope regressions reproduce the previously hidden GitHub failures when the filter is removed.

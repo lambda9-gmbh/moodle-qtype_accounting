@@ -46,70 +46,6 @@ function formatAllAmountFields(container) {
 }
 
 /**
- * Set up responsive table width that breaks out of theme constraints.
- *
- * Calculates available width from the Moodle drawers container and
- * subtracts the table container's left offset. Watches for drawer
- * open/close via MutationObserver and window resize.
- *
- * @param {jQuery} container The question container.
- */
-function setupResponsiveWidth(container) {
-    let table = container.find('.qtype_accounting-student-table')[0];
-    let containerEl = container[0];
-    if (!table || !containerEl) {
-        return;
-    }
-
-    let drawers = document.querySelector('.drawers.drag-container');
-    if (!drawers) {
-        return;
-    }
-
-    let padding = 50;
-
-    /** Recalculate and apply table width. */
-    function updateWidth() {
-        if (window.innerWidth <= 768) {
-            table.style.removeProperty('--qtype-accounting-table-width');
-            return;
-        }
-        let containerRect = containerEl.getBoundingClientRect();
-        let rightEdge;
-
-        // When the right drawer is open, use its left edge as the boundary.
-        let rightDrawer = drawers.querySelector('[data-region="right-hand-drawer"]');
-        if (rightDrawer && rightDrawer.offsetWidth > 0) {
-            rightEdge = rightDrawer.getBoundingClientRect().left;
-        } else {
-            rightEdge = drawers.getBoundingClientRect().right;
-        }
-
-        let availableWidth = rightEdge - containerRect.left - padding;
-        if (availableWidth > 0) {
-            table.style.setProperty('--qtype-accounting-table-width', availableWidth + 'px');
-        }
-    }
-
-    // Initial calculation.
-    updateWidth();
-
-    /** Recalculate after a short delay to let the layout settle. */
-    function deferredUpdateWidth() {
-        setTimeout(updateWidth, 300);
-    }
-
-    // Watch for drawer open/close via Moodle's custom events.
-    document.addEventListener('theme_boost/drawers:shown', deferredUpdateWidth);
-    document.addEventListener('theme_boost/drawers:hidden', deferredUpdateWidth);
-    document.addEventListener('theme_boost/drawers:show', deferredUpdateWidth);
-    document.addEventListener('theme_boost/drawers:hide', deferredUpdateWidth);
-
-    // Also update on window resize.
-    window.addEventListener('resize', updateWidth);
-}
-
-/**
  * Initialize the question interface.
  *
  * @param {string} containerId The ID of the question container.
@@ -165,9 +101,6 @@ function init(containerId) {
             formatAllAmountFields(container);
         }, 500);
     });
-
-    // Make the table responsive to drawer open/close and window resize.
-    setupResponsiveWidth(container);
 
     // Add entry button handlers (using delegation so mobile view buttons also work).
     if (allowEdit) {
@@ -306,6 +239,7 @@ function addEntry(container, template, tbody, nextIndex, entryType) {
         EntryUtils.applyEntryTypeVisibility(incompleteRow, 'both');
 
         EntryUtils.updatePerLabels(container, ROW_SELECTOR);
+        updateDeleteButtons(container);
         return nextIndex;
     }
 
@@ -422,7 +356,8 @@ function deleteEntry(container, entryIndex) {
 function deleteEntrySide(container, entryIndex, side) {
     const entryRow = container.find(ROW_SELECTOR + '[data-entry="' + entryIndex + '"]');
 
-    if (entryRow.length === 0) {
+    // Each side keeps at least one entry.
+    if (entryRow.length === 0 || EntryUtils.countSideRows(container, ROW_SELECTOR, side) <= 1) {
         return;
     }
 
@@ -440,6 +375,7 @@ function deleteEntrySide(container, entryIndex, side) {
         EntryUtils.clearEntrySideFields(entryRow[0], side);
 
         EntryUtils.updatePerLabels(container, ROW_SELECTOR);
+        updateDeleteButtons(container);
     } else if ((currentType === 'debit' && side === 'debit') ||
                (currentType === 'credit' && side === 'credit')) {
         // Row only has this side - delete the entire row.
@@ -450,26 +386,16 @@ function deleteEntrySide(container, entryIndex, side) {
 
 /**
  * Update delete button visibility.
- * Hide delete buttons if only one entry is visible.
+ * Hide the delete buttons of a side if it has only one entry left.
  *
  * @param {jQuery} container The question container.
  */
 function updateDeleteButtons(container) {
-    const visibleRows = container.find(ROW_SELECTOR).filter(function() {
-        return !$(this).hasClass('qtype_accounting-deleted-row');
+    ['debit', 'credit'].forEach(function(side) {
+        const isOnlyOne = EntryUtils.countSideRows(container, ROW_SELECTOR, side) <= 1;
+        container.find(ROW_SELECTOR + ' .qtype_accounting-delete-' + side)
+            .toggleClass('qtype_accounting-delete-hidden', isOnlyOne);
     });
-
-    if (visibleRows.length <= 1) {
-        container.find('.qtype_accounting-delete-debit, .qtype_accounting-delete-credit')
-            .addClass('qtype_accounting-delete-hidden');
-    } else {
-        container.find(ROW_SELECTOR).each(function() {
-            if (!$(this).hasClass('qtype_accounting-deleted-row')) {
-                $(this).find('.qtype_accounting-delete-debit, .qtype_accounting-delete-credit')
-                    .removeClass('qtype_accounting-delete-hidden');
-            }
-        });
-    }
 }
 
 export {init};
