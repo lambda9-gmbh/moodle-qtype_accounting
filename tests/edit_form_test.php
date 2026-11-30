@@ -435,6 +435,8 @@ final class edit_form_test extends \advanced_testcase {
         $xpath = $this->render_form($form);
         $this->assertSame('1.234,50', $xpath->evaluate('string(//input[@name="debitamount[0]"]/@value)'));
         $this->assertSame('', $xpath->evaluate('string(//input[@name="creditamount[0]"]/@value)'));
+        $this->assertSame('0', $xpath->evaluate('string(//input[@name="debitdeleted[0]"]/@value)'));
+        $this->assertSame('1', $xpath->evaluate('string(//input[@name="creditdeleted[0]"]/@value)'));
         $this->assertSame('2', $xpath->evaluate('string(//select[@name="weight_debitaccount[0]"]/option[@selected]/@value)'));
         // Saved questions show their existing rows without adding an empty entry.
         $this->assertSame(1, $xpath->query('//select[starts-with(@name, "debitaccount[")]')->length);

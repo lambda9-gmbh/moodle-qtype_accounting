@@ -4,7 +4,7 @@ A Moodle question type for practising double-entry bookkeeping. Students record 
 
 Developed for **Hochschule Flensburg** by **lambda9**.
 
-> **Plugin name:** `qtype_accounting` &nbsp;•&nbsp; **Current release:** 1.0.0 (stable) &nbsp;•&nbsp; **License:** GNU GPL v3 or later
+> **Plugin name:** `qtype_accounting` &nbsp;•&nbsp; **Current release:** 2.0.0 (stable) &nbsp;•&nbsp; **License:** GNU GPL v3 or later
 
 ---
 
@@ -203,7 +203,7 @@ CSV files may be UTF-8 or Windows-1252 (Excel's default); a UTF-8 BOM, if presen
 
 ODS imports read one account name per row from column A of the first sheet. Other columns and sheets are ignored. Put the complete account name (including any account number) in one cell. Blank cells and duplicate names are skipped; an optional account-name header is recognised as with CSV. ODS files can also be imported into an existing template. The upload limit is 2 MB; the uncompressed ODS `content.xml` must not exceed 16 MiB.
 
-Before version 1.1.0, questions referenced shared charts of accounts of their course. The upgrade copies each chart's accounts into the questions that used it, keeping the former account IDs as keys so that correct answers and saved attempts stay valid, and then removes the course charts. Site-wide charts remain as templates.
+Before version 2.0.0, questions referenced shared charts of accounts of their course. The upgrade copies each chart's accounts into the questions that used it, keeping the former account IDs as keys so that correct answers and saved attempts stay valid, and then removes the course charts. Site-wide charts remain as templates.
 
 ---
 

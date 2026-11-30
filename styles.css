@@ -506,7 +506,7 @@ table.qtype_accounting-student-table {
     background-color: var(--bs-tertiary-bg, #f8f9fa);
     font-weight: normal;
     font-style: italic;
-    color: var(--bs-secondary-color, #6c757d);
+    color: var(--bs-body-color, #212529);
     vertical-align: middle;
 }
 

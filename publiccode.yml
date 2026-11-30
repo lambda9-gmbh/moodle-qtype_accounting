@@ -6,8 +6,8 @@ publiccodeYmlVersion: "0.2"
 name: Accounting Entry (Buchungssatz) for Moodle
 url: "https://github.com/lambda9-gmbh/moodle-qtype_accounting.git"
 landingURL: "https://github.com/lambda9-gmbh/moodle-qtype_accounting"
-releaseDate: "2026-05-28"
-softwareVersion: 1.0.0
+releaseDate: "2026-11-30"
+softwareVersion: 2.0.0
 developmentStatus: stable
 softwareType: addon
 logo: pix/icon.svg

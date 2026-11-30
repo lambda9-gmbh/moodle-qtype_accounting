@@ -86,7 +86,8 @@ export const init = async form => {
                 const tuple = values[side][index];
                 setRemoved(row, side, !tuple && (index > 0 || values[side].length > 0));
                 FIELDS.forEach((field, column) => {
-                    row.fields[name(side, field)].value = tuple ? tuple[column] : (field.startsWith('weight_') ? '1' : '');
+                    const defaultValue = field.startsWith('weight_') ? '1' : '';
+                    row.fields[name(side, field)].value = tuple ? tuple[column] : defaultValue;
                 });
             }));
             refresh();
@@ -118,13 +119,6 @@ export const init = async form => {
         form.addEventListener('submit', event => {
             if (!event.submitter?.hasAttribute('data-no-submit') && event.submitter?.name !== 'cancel') {
                 compact();
-            }
-        });
-        // Existing one-sided answers should not acquire an empty opposite entry when opened.
-        rows.forEach(item => {
-            const has = SIDES.map(side => !!item.fields[side + 'account'].value);
-            if (has[0] !== has[1]) {
-                SIDES.forEach((side, i) => setRemoved(item, side, !has[i]));
             }
         });
         refresh();

@@ -44,7 +44,7 @@ Feature: Attempt Buchungssatz questions
     And ".qtype_accounting-entry-row[data-entry='0'] .qtype_accounting-delete-credit" "css_element" should not be visible
     When I view the accounting question in a "narrow" window
     Then ".qtype_accounting-mobile-card[data-entry='1']" "css_element" should not exist
-    When I click on "Add Debit Entry" "button"
+    When I click on "Add Debit Entry" "button" in the ".qtype_accounting-mobile-view" "css_element"
     Then ".qtype_accounting-mobile-card[data-entry='1'][data-side='debit']" "css_element" should be visible
     And ".qtype_accounting-entry-row[data-entry='1'].qtype_accounting-deleted-row" "css_element" should not exist
     When I view the accounting question in a "wide" window

@@ -7,6 +7,8 @@ and the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-30
+
 ### Added
 - Events when chart of accounts templates are created, changed (including their accounts) or deleted.
 - Points grading mode: one point per account-amount pair, with the default mark derived from the correct answer, site-wide rules for strict pairs and accounts without amounts, and a point deduction per extra account.

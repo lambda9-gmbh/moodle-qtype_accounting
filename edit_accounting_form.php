@@ -585,6 +585,7 @@ class qtype_accounting_edit_form extends question_edit_form {
             foreach (['debit', 'credit'] as $side) {
                 $accountid = $entry->{$side . 'accountid'} ?? '';
                 $question->{$side . 'account'}[$i] = $accountid;
+                $question->{$side . 'deleted'}[$i] = $accountid ? 0 : 1;
                 // Saved one-sided entries store zero for the absent side, which stays empty.
                 $question->{$side . 'amount'}[$i] = $accountid ?
                     \qtype_accounting\amount_helper::format_amount($entry->{$side . 'amount'}, $format) : '';

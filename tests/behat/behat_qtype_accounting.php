@@ -37,6 +37,49 @@ use Behat\Gherkin\Node\TableNode;
  */
 class behat_qtype_accounting extends behat_base {
     /**
+     * Check names and label references after Moodle controls have moved into the editor table.
+     *
+     * @Then /^the accounting editor controls have accessible names$/
+     */
+    public function accounting_editor_accessible_names(): void {
+        $errors = $this->getSession()->evaluateScript(<<<'JS'
+            return Array.from(document.querySelectorAll(`.qtype_accounting-editor-table input,
+                .qtype_accounting-editor-table select, .qtype_accounting-editor-table button`))
+                .filter(control => control.getClientRects().length && control.type !== 'hidden')
+                .filter(control => {
+                    const labels = Array.from(control.labels || []).map(label => label.textContent).join(' ');
+                    const references = (control.getAttribute('aria-labelledby') || '').split(/\s+/)
+                        .map(id => document.getElementById(id)?.textContent || '').join(' ');
+                    const name = control.getAttribute('aria-label') || references.trim() || labels.trim()
+                        || (control.tagName === 'BUTTON' ? control.textContent.trim() : '');
+                    return !name || control.tabIndex < 0;
+                }).map(control => control.name || control.outerHTML);
+            JS);
+        if ($errors) {
+            throw new ExpectationException(
+                'Unnamed or unfocusable editor controls: ' . implode(', ', $errors),
+                $this->getSession()
+            );
+        }
+        if (!$this->getSession()->getPage()->find('css', '.qtype_accounting-editor-table select')) {
+            throw new ExpectationException('The enhanced editor table was not built.', $this->getSession());
+        }
+    }
+
+    /**
+     * Check the result of a real browser Tab key press.
+     *
+     * @Then /^the focused accounting field is "([^"]*)"$/
+     * @param string $name Expected form field name.
+     */
+    public function accounting_focused_field(string $name): void {
+        $actual = $this->getSession()->evaluateScript('return document.activeElement.name;');
+        if ($actual !== $name) {
+            throw new ExpectationException('Expected focus on ' . $name . ', got ' . $actual, $this->getSession());
+        }
+    }
+
+    /**
      * Run the number-helper regressions against Moodle's real AMD module.
      *
      * @Then /^the accounting number helpers pass their regression checks$/
