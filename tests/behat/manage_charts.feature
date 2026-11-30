@@ -1,13 +1,35 @@
 @qtype @qtype_accounting @javascript
 Feature: Manage chart of accounts templates
-  As an administrator
+  As a user allowed to configure Accounting Entry
   I need to create, upload, edit and delete chart of accounts templates
   So that teachers can copy standard accounts into their questions
 
   Background:
     Given the accounting chart template "Main" with accounts "Bank, Cash" exists
-    And I log in as "admin"
-    And I navigate to "Plugins > Question types > Accounting Entry" in site administration
+    And the following "users" exist:
+      | username   | firstname | lastname |
+      | configurer | Plugin    | Manager  |
+    And the following "roles" exist:
+      | shortname        | name                    |
+      | accountingconfig | Accounting configurator |
+    And the following "role capabilities" exist:
+      | role             | qtype/accounting:config |
+      | accountingconfig | allow                   |
+    And the following "system role assigns" exist:
+      | user       | role             |
+      | configurer | accountingconfig |
+    And I log in as "configurer"
+    And I am on site homepage
+    And I click on "Accounting Entry settings" "link"
+
+  Scenario: The shared permission allows all plugin settings and template management
+    When I set the field "Minimum width of amount fields" to "220"
+    And I press "Save changes"
+    And I reload the page
+    Then the field "Minimum width of amount fields" matches value "220"
+    And I should see "Grading"
+    And I should see "Default currency"
+    And I should see "Chart of accounts templates"
 
   Scenario: Create a template directly and add accounts without uploading a file
     Then I should see "Teachers can copy the accounts of these templates into their questions."

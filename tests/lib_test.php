@@ -53,7 +53,7 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
-     * Only site administrators can rename templates.
+     * Users without the shared plugin permission cannot rename templates.
      */
     public function test_inplace_editable_requires_capability(): void {
         $this->resetAfterTest();
@@ -62,6 +62,44 @@ final class lib_test extends \advanced_testcase {
 
         $this->expectException(\required_capability_exception::class);
         qtype_accounting_inplace_editable('chartname', $chartid, 'Renamed');
+    }
+
+    /**
+     * One plugin permission allows both renaming a template and adding its accounts.
+     */
+    public function test_plugin_permission_allows_template_and_account_management(): void {
+        $this->resetAfterTest();
+        $context = \context_system::instance();
+        $chartid = chart_manager::create_chart('Delegated template', $context->id);
+        $user = $this->getDataGenerator()->create_user();
+        $role = $this->getDataGenerator()->create_role();
+        assign_capability('qtype/accounting:config', CAP_ALLOW, $role, $context->id);
+        role_assign($role, $user->id, $context->id);
+        $this->setUser($user);
+        $this->assertFalse(has_capability('moodle/site:config', $context));
+        $this->assertFalse(has_capability('moodle/question:config', $context));
+
+        qtype_accounting_inplace_editable('chartname', $chartid, 'Renamed template');
+        $this->assertSame('Renamed template', chart_manager::get_chart($chartid)->name);
+        $form = new form\account_form(null, null, 'post', '', [], true, form\account_form::mock_ajax_submit([
+            'chartid' => $chartid, 'accountname' => 'Bank',
+        ]), true);
+        $this->assertTrue($form->is_validated());
+        $form->process_dynamic_submission();
+        $this->assertSame(['Bank'], array_values(array_column(account_manager::get_for_chart($chartid), 'accountname')));
+    }
+
+    /**
+     * The dynamic account endpoint also rejects users without the plugin permission.
+     */
+    public function test_account_form_requires_plugin_permission(): void {
+        $this->resetAfterTest();
+        $chartid = chart_manager::create_chart('Protected template', \context_system::instance()->id);
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->expectException(\required_capability_exception::class);
+        new form\account_form(null, null, 'post', '', [], true, form\account_form::mock_ajax_submit([
+            'chartid' => $chartid, 'accountname' => 'Bank',
+        ]), true);
     }
 
     /**

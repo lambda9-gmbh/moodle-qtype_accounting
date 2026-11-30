@@ -47,7 +47,7 @@ class chart_page {
      * @return \moodle_url The URL.
      */
     public static function settings_url(): \moodle_url {
-        return new \moodle_url('/admin/settings.php', ['section' => 'qtypesettingaccounting']);
+        return new \moodle_url('/question/type/accounting/manage_settings.php');
     }
 
     /**

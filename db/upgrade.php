@@ -474,5 +474,10 @@ function xmldb_qtype_accounting_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026112300, 'qtype', 'accounting');
     }
 
+    if ($oldversion < 2026113000) {
+        // Moodle registers the shared plugin-configuration permission from db/access.php.
+        upgrade_plugin_savepoint(true, 2026113000, 'qtype', 'accounting');
+    }
+
     return true;
 }

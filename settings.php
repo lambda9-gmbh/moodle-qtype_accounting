@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Admin settings for the Buchungssatz question type.
+ * Shared settings page for the Buchungssatz question type.
  *
  * @package    qtype_accounting
  * @copyright  2026 Hochschule Flensburg / lambda9
@@ -24,88 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-// Hidden helper page for creating and uploading site charts; it is reached from the settings page.
-$ADMIN->add('qtypesettings', new admin_externalpage(
-    'qtype_accounting_sitecharts',
-    get_string('sitecharts', 'qtype_accounting'),
-    new moodle_url('/question/type/accounting/manage_charts.php'),
-    'moodle/site:config',
-    true
-));
-
-if ($ADMIN->fulltree) {
-    $settings->add(new admin_setting_heading(
-        'qtype_accounting/gradingheading',
-        get_string('settings_grading', 'qtype_accounting'),
-        ''
-    ));
-
-    $settings->add(new admin_setting_configselect(
-        'qtype_accounting/defaultgradingmode',
-        get_string('defaultgradingmode', 'qtype_accounting'),
-        get_string('defaultgradingmode_desc', 'qtype_accounting'),
-        \qtype_accounting\scorer::GRADINGMODE_PERCENT,
-        [
-            \qtype_accounting\scorer::GRADINGMODE_PERCENT => get_string('gradingmode_percent', 'qtype_accounting'),
-            \qtype_accounting\scorer::GRADINGMODE_POINTS => get_string('gradingmode_points', 'qtype_accounting'),
-        ]
-    ));
-
-    $settings->add(new admin_setting_configcheckbox(
-        'qtype_accounting/strictpairs',
-        get_string('strictpairs', 'qtype_accounting'),
-        get_string('strictpairs_desc', 'qtype_accounting'),
-        1
-    ));
-
-    $settings->add(new admin_setting_configcheckbox(
-        'qtype_accounting/accountsonlyexception',
-        get_string('accountsonlyexception', 'qtype_accounting'),
-        get_string('accountsonlyexception_desc', 'qtype_accounting'),
-        0
-    ));
-
-    $settings->add(new admin_setting_heading(
-        'qtype_accounting/displayheading',
-        get_string('settings_display', 'qtype_accounting'),
-        ''
-    ));
-
-    $settings->add(new admin_setting_configcheckbox(
-        'qtype_accounting/showpercolumn',
-        get_string('showpercolumn', 'qtype_accounting'),
-        get_string('showpercolumn_desc', 'qtype_accounting'),
-        1
-    ));
-
-    $settings->add(new admin_setting_configtext(
-        'qtype_accounting/amountminwidth',
-        get_string('amountminwidth', 'qtype_accounting'),
-        get_string('amountminwidth_desc', 'qtype_accounting'),
-        \qtype_accounting\amount_helper::DEFAULT_MIN_WIDTH,
-        PARAM_INT,
-        5
-    ));
-
-    $settings->add(new admin_setting_configcheckbox(
-        'qtype_accounting/showaccountsindropdown',
-        get_string('showaccountsindropdown', 'qtype_accounting'),
-        get_string('showaccountsindropdown_desc', 'qtype_accounting'),
-        1
-    ));
-
-    $settings->add(new admin_setting_configselect(
-        'qtype_accounting/defaultcurrency',
-        get_string('defaultcurrency', 'qtype_accounting'),
-        get_string('defaultcurrency_desc', 'qtype_accounting'),
-        \qtype_accounting\currency_helper::DEFAULT_CURRENCY,
-        \qtype_accounting\currency_helper::get_options()
-    ));
-
-    $settings->add(new admin_setting_heading(
-        'qtype_accounting/sitechartsheading',
-        get_string('sitecharts', 'qtype_accounting'),
-        get_string('sitecharts_desc', 'qtype_accounting')
-    ));
-    $settings->add(new \qtype_accounting\admin\setting_sitecharts());
-}
+// Core loads question-type settings only for users with general configuration permissions.
+// The login callback also registers these pages for users with just the plugin permission.
+\qtype_accounting\admin\settings_page::register($ADMIN);
+$settings = null;

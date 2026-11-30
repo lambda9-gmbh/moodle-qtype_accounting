@@ -24,6 +24,8 @@
 
 $string['account'] = 'Konto';
 $string['accountdeleted'] = 'Konto erfolgreich gelöscht.';
+$string['accounting:config'] = 'Buchungssatz-Einstellungen und Kontenplan-Vorlagen verwalten';
+$string['accountingsettings'] = 'Buchungssatz-Einstellungen';
 $string['accountlist'] = 'Konten dieser Frage';
 $string['accountlist_help'] = 'Geben Sie die Konten ein, aus denen Studierende wählen können, eins pro Zeile, zum Beispiel <code>1200 Bank</code>. Die Frage behält eine eigene Kopie dieser Konten: Spätere Änderungen an Vorlagen oder anderen Fragen wirken sich nicht auf sie aus. Wird ein Konto in einer neuen Version umbenannt oder entfernt, lassen sich Versuche früherer Versionen nicht mit ihr neu bewerten.';
 $string['accountname'] = 'Kontobezeichnung';

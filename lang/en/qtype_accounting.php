@@ -24,6 +24,8 @@
 
 $string['account'] = 'Account';
 $string['accountdeleted'] = 'Account deleted successfully.';
+$string['accounting:config'] = 'Manage Accounting Entry settings and chart of accounts templates';
+$string['accountingsettings'] = 'Accounting Entry settings';
 $string['accountlist'] = 'Accounts of this question';
 $string['accountlist_help'] = 'Enter the accounts students can choose from, one per line, for example <code>1200 Bank</code>. The question keeps its own copy of these accounts: later changes to templates or other questions do not affect it. Renaming or removing an account in a new version means that attempts of earlier versions cannot be regraded with it.';
 $string['accountname'] = 'Account name';

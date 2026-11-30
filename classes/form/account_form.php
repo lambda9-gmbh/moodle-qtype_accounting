@@ -75,7 +75,7 @@ class account_form extends \core_form\dynamic_form {
      * Check that the user may manage templates and that the chart is a template.
      */
     protected function check_access_for_dynamic_submission(): void {
-        require_capability('moodle/site:config', \context_system::instance());
+        require_capability('qtype/accounting:config', \context_system::instance());
         chart_page::get_template($this->optional_param('chartid', 0, PARAM_INT));
     }
 

@@ -190,7 +190,7 @@ Accounts are identified by a key that stays the same as long as the account name
 To share accounts:
 
 - **Within a question bank**, choose another question in **Copy accounts from** and click **Copy**. Its accounts are copied into the question.
-- **Across the site**, administrators provide chart of accounts templates on the plugin's settings page (**Site administration → Plugins → Question types → Accounting Entry**). The page lists the templates with edit, download and delete actions; **Create or upload a chart of accounts template** creates a template directly or from a CSV, text or ODS file. Managing templates requires `moodle/site:config`. Templates appear in **Copy accounts from** in every question form.
+- **Across the site**, administrators and users with `qtype/accounting:config` provide chart of accounts templates on the plugin's settings page (**Site administration → Plugins → Question types → Accounting Entry**). The page lists the templates with edit, download and delete actions; **Create or upload a chart of accounts template** creates a template directly or from a CSV, text or ODS file. Templates appear in **Copy accounts from** in every question form.
 
 On a template you can rename it and its accounts in place (click the name), add accounts in a dialogue, delete accounts, import further accounts from a file, or download it as CSV. As questions keep their own copy, changing or deleting a template only affects questions that copy its accounts later. Duplicate account names are rejected, and a failed import leaves existing data intact.
 
@@ -261,7 +261,13 @@ The plugin implements both backup and restore via `backup/moodle2/`. Course back
 
 ## Capabilities
 
-The plugin defines no capabilities of its own. Authors of questions use Moodle's question capabilities (`moodle/question:add`, etc.); managing the chart of accounts templates requires `moodle/site:config`, like the plugin's settings page.
+The single capability **`qtype/accounting:config`** ("Manage Accounting Entry settings and chart of accounts templates") permits all plugin settings and the complete management of site-wide chart templates: creation, upload/import, editing, export and deletion. It grants no configuration rights for other plugins. Site administrators have access automatically; other roles receive no default grant.
+
+After upgrading the plugin through **Site administration → Notifications**, edit the desired role under **Users → Permissions → Define roles**, allow `qtype/accounting:config`, and enable the **System** context type. Assign that role to the user under **Assign system roles**; a course-level assignment alone does not grant this access. Neither `moodle/question:config` nor `moodle/site:config` is required.
+
+Users without the standard site-administration navigation receive an **Accounting Entry settings** link in the main navigation. It opens the same settings and template management page.
+
+Authors of questions continue to use Moodle's standard question capabilities (`moodle/question:add`, etc.).
 
 ---
 
@@ -376,6 +382,7 @@ moodle-qtype_accounting/                 # Plugin root; unpacks to question/type
 ├── backup/moodle2/                      # Backup + restore handlers
 ├── classes/                             # Autoloaded under qtype_accounting\
 │   ├── admin/setting_sitecharts.php     # Template list on the settings page
+│   ├── admin/settings_page.php          # Shared settings and template-management permission
 │   ├── form/                            # Template create, file upload and add account (modal) forms
 │   ├── local/chart_page.php             # Shared setup of the template pages
 │   ├── output/                          # Renderables for the templates, Moodle App handler
@@ -394,6 +401,8 @@ moodle-qtype_accounting/                 # Plugin root; unpacks to question/type
 │   ├── scorer.php                       # Grading (percentage and points)
 │   └── xml_handler.php                  # Moodle XML import/export
 ├── db/
+│   ├── access.php                       # One system-level plugin-configuration capability
+│   ├── hooks.php                        # Settings navigation for delegated users
 │   ├── install.xml                      # XMLDB schema
 │   ├── mobile.php                       # Moodle App handler
 │   └── upgrade.php                      # Per-version DB migrations

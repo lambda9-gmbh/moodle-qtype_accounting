@@ -25,6 +25,29 @@
 use qtype_accounting\account_manager;
 use qtype_accounting\chart_manager;
 use qtype_accounting\local\chart_page;
+use qtype_accounting\admin\settings_page;
+
+/**
+ * Make plugin settings discoverable without general Moodle administration rights.
+ */
+function qtype_accounting_after_require_login(): void {
+    global $CFG, $SCRIPT;
+    $context = \context_system::instance();
+    if (!has_capability('qtype/accounting:config', $context)) {
+        return;
+    }
+    if (
+        $SCRIPT === '/admin/settings.php' &&
+        optional_param('section', '', PARAM_SAFEDIR) === 'qtypesettingaccounting'
+    ) {
+        redirect(new \moodle_url('/question/type/accounting/manage_settings.php'));
+    }
+    if (has_capability('moodle/question:config', $context) || has_capability('moodle/site:config', $context)) {
+        return;
+    }
+    require_once($CFG->libdir . '/adminlib.php');
+    settings_page::register(admin_get_root());
+}
 
 /**
  * Rename a chart of accounts template or one of its accounts in place.
@@ -39,7 +62,7 @@ function qtype_accounting_inplace_editable($itemtype, $itemid, $newvalue) {
 
     $context = \context_system::instance();
     \core_external\external_api::validate_context($context);
-    require_capability('moodle/site:config', $context);
+    require_capability('qtype/accounting:config', $context);
 
     $newvalue = trim(clean_param($newvalue, PARAM_TEXT));
     if ($itemtype === 'chartname') {
