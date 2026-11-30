@@ -21,6 +21,54 @@ Feature: Attempt Buchungssatz questions
       | Course       | C1        | Test questions |
 
   @javascript
+  Scenario: JavaScript number helpers preserve locale and monetary precision
+    Given the following accounting questions exist:
+      | questioncategory | name            | questiontext         |
+      | Test questions   | Number helpers  | Check number inputs. |
+    And I am on the "Number helpers" "core_question > preview" page logged in as "teacher1"
+    Then the accounting number helpers pass their regression checks
+
+  @javascript
+  Scenario: JavaScript entry deletion hides rows and reuses their indices in card view
+    Given the following accounting questions exist:
+      | questioncategory | name           | questiontext       | allowmultipleentries |
+      | Test questions   | Entry controls | Add entry amounts. | 1                    |
+    And I am on the "Entry controls" "core_question > preview" page logged in as "teacher1"
+    And I view the accounting question in a "wide" window
+    When I click on "Add Debit Entry" "button"
+    And I click on "Add Credit Entry" "button"
+    And I click on ".qtype_accounting-entry-row[data-entry='1'] .qtype_accounting-delete-debit" "css_element"
+    And I click on ".qtype_accounting-entry-row[data-entry='1'] .qtype_accounting-delete-credit" "css_element"
+    Then ".qtype_accounting-entry-row[data-entry='1']" "css_element" should not be visible
+    And ".qtype_accounting-entry-row[data-entry='0'] .qtype_accounting-delete-debit" "css_element" should not be visible
+    And ".qtype_accounting-entry-row[data-entry='0'] .qtype_accounting-delete-credit" "css_element" should not be visible
+    When I view the accounting question in a "narrow" window
+    Then ".qtype_accounting-mobile-card[data-entry='1']" "css_element" should not exist
+    When I click on "Add Debit Entry" "button"
+    Then ".qtype_accounting-mobile-card[data-entry='1'][data-side='debit']" "css_element" should be visible
+    And ".qtype_accounting-entry-row[data-entry='1'].qtype_accounting-deleted-row" "css_element" should not exist
+    When I view the accounting question in a "wide" window
+    Then ".qtype_accounting-entry-row[data-entry='1']" "css_element" should be visible
+
+  @javascript
+  Scenario: JavaScript card fields retain selections when switching layouts
+    Given the following accounting questions exist:
+      | questioncategory | name          | questiontext           |
+      | Test questions   | Card controls | Keep selected amounts. |
+    And I am on the "Card controls" "core_question > preview" page logged in as "teacher1"
+    When I view the accounting question in a "narrow" window
+    And I set the field with xpath "//div[contains(@class,'qtype_accounting-mobile-card')][@data-side='debit']//select" to "1200"
+    And I set the field with xpath "//div[contains(@class,'qtype_accounting-mobile-card')][@data-side='debit']//input" to "100"
+    And I set the field with xpath "//div[contains(@class,'qtype_accounting-mobile-card')][@data-side='credit']//select" to "8400"
+    And I set the field with xpath "//div[contains(@class,'qtype_accounting-mobile-card')][@data-side='credit']//input" to "100"
+    And I click on ".qtype_accounting-mobile-section[data-section='debit'] h4" "css_element"
+    And I view the accounting question in a "wide" window
+    Then the accounting response has debit "1200" amount "100,00" and credit "8400" amount "100,00"
+    When I view the accounting question in a "narrow" window
+    Then ".qtype_accounting-mobile-card[data-side='debit']" "css_element" should be visible
+    And ".qtype_accounting-mobile-card[data-side='credit']" "css_element" should be visible
+
+  @javascript
   Scenario: Student can see Buchungssatz question in preview
     Given the following accounting questions exist:
       | questioncategory | qtype        | name            | questiontext                                   |

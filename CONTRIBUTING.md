@@ -17,6 +17,46 @@ For larger changes, open an issue or describe the proposed approach before imple
 
 Install the plugin into a Moodle development site under `question/type/accounting`. Test both MariaDB/MySQL and PostgreSQL for database-related changes.
 
+The optional Docker environment and helper scripts in `dev/` are local-only,
+ignored by Git and not included in repository checkouts. If you maintain this
+environment locally, copy `dev/.env.example` to `dev/.env` to customise ports
+and database settings.
+Use a Nix development environment for host tooling; dependencies for Moodle
+and its checks belong in the development containers.
+
+```bash
+./dev/scripts/start.sh          # Build and start the MariaDB stack
+./dev/scripts/stop.sh           # Stop without deleting data
+./dev/scripts/build.sh          # Rebuild AMD modules in the running Moodle container
+./dev/scripts/purge-cache.sh
+./dev/scripts/test.sh           # PHPUnit and Behat (also accepts phpunit or behat)
+./dev/scripts/ci.sh             # Local checks and tests; help lists individual checks
+./dev/scripts/deploy.sh         # Deploy committed HEAD to the testserver
+```
+
+The deployment script accepts `DEPLOY_HOST` (default `testserver`) and
+`DEPLOY_DIR` (default `~/services/moodle`). It includes German strings, restarts
+remote Moodle, runs database upgrades and purges caches. It packages committed
+`HEAD`, so uncommitted changes are not deployed. The remote service must mount
+the complete `plugin` directory so removed files do not remain as individual mounts.
+
+`reset.sh` deletes development volumes after confirmation. For PostgreSQL,
+use the Compose override directly from the repository root:
+
+```bash
+docker compose -f dev/docker-compose.yml -f dev/docker-compose.pgsql.yml up -d --build
+docker compose -f dev/docker-compose.yml -f dev/docker-compose.pgsql.yml down
+```
+
+Use the same two files with `down -v` to delete the PostgreSQL stack's volumes.
+`ci.sh` includes its file-selection helper. JavaScript regressions run through
+Moodle's existing Behat/Selenium setup with `./dev/scripts/test.sh behat`.
+They cover number formatting, entry deletion/reuse and responsive account controls.
+The regular CI and Moodle tests require an explicitly started stack;
+they do not start services or install missing dependencies.
+
+Development tooling remains excluded from release archives via `.gitattributes`.
+
 ## Making changes
 
 1. Create a focused branch from the current development branch.

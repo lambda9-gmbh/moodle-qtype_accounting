@@ -1,10 +1,8 @@
-# Docker volumes (data is in Docker volumes, not local)
-dev/docker/data/
+# Local development environment
+/dev/
 
 # Environment files with secrets
-dev/docker/.env
 .env
-dev/.env
 .env.local
 .env.*.local
 
@@ -60,7 +58,5 @@ logs/
 
 # Node (if using build tools)
 node_modules/
-dev/mobile/.runtime/
-dev/mobile/__pycache__/
 npm-debug.log
 yarn-error.log

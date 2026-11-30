@@ -37,6 +37,46 @@ use Behat\Gherkin\Node\TableNode;
  */
 class behat_qtype_accounting extends behat_base {
     /**
+     * Run the number-helper regressions against Moodle's real AMD module.
+     *
+     * @Then /^the accounting number helpers pass their regression checks$/
+     */
+    public function accounting_number_helpers_pass(): void {
+        $this->getSession()->executeScript(file_get_contents(__DIR__ . '/../fixtures/entry_utils.js'));
+        $completed = $this->getSession()->wait(
+            self::get_timeout() * 1000,
+            'window.accountingNumberChecks !== null'
+        );
+        $error = $this->getSession()->evaluateScript('return window.accountingNumberChecks;');
+        if (!$completed || $error !== '') {
+            throw new ExpectationException(
+                'Accounting number checks failed: ' . ($error ?? 'AMD module did not load.'),
+                $this->getSession()
+            );
+        }
+    }
+
+    /**
+     * Resize the browser and wait for the question's responsive layout.
+     *
+     * @When /^I view the accounting question in a "(wide|narrow)" window$/
+     * @param string $layout Requested layout.
+     */
+    public function accounting_window_layout(string $layout): void {
+        $narrow = $layout === 'narrow';
+        $this->getSession()->resizeWindow($narrow ? 480 : 1920, 1000);
+        $active = $narrow ? 'true' : 'false';
+        $ready = $this->getSession()->wait(
+            self::get_timeout() * 1000,
+            "document.querySelector('.qtype_accounting-question-container')" .
+                ".classList.contains('qtype_accounting-mobile-active') === " . $active
+        );
+        if (!$ready) {
+            throw new ExpectationException('Accounting layout did not change to ' . $layout, $this->getSession());
+        }
+    }
+
+    /**
      * Create questions with their own account list.
      *
      * Every question offers the accounts 1200, 8400, 9998 and 9999 and the accounts of its answer.
