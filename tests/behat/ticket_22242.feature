@@ -109,10 +109,12 @@ Feature: Accounting code review regressions
       """
     Then the accounting editor controls have accessible names
     When I set the field "debitaccount[0]" to "Bank"
-    And I press tab key in "debitaccount[0]" "field"
+    And I set the focus on the "debitaccount[0]" "field"
+    And I press the tab key
     Then the focused accounting field is "debitamount[0]"
     When I set the field "creditaccount[0]" to "Cash"
-    And I press tab key in "creditaccount[0]" "field"
+    And I set the focus on the "creditaccount[0]" "field"
+    And I press the tab key
     Then the focused accounting field is "creditamount[0]"
     And the accounting editor controls have accessible names
     And the ".qtype_accounting-editor-table" "css_element" should meet accessibility standards
