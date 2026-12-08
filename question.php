@@ -117,6 +117,18 @@ class qtype_accounting_question extends question_graded_automatically {
     }
 
     /**
+     * Keep only answer fields within this question's supported row range.
+     *
+     * Restored attempt data can bypass the question engine's normal request filtering.
+     *
+     * @param array $response Saved or submitted answers.
+     * @return array Allowed answer fields.
+     */
+    public function filter_response_fields(array $response): array {
+        return array_intersect_key($response, $this->get_expected_data());
+    }
+
+    /**
      * Get the correct response.
      *
      * @return array The correct response data.
@@ -147,6 +159,7 @@ class qtype_accounting_question extends question_graded_automatically {
      * @return string|null The summary string.
      */
     public function summarise_response(array $response): ?string {
+        $response = $this->filter_response_fields($response);
         $parts = [];
         $max = \qtype_accounting\aggregator::max_index($response);
 
@@ -163,11 +176,11 @@ class qtype_accounting_question extends question_graded_automatically {
                     "%s %s / %s %s",
                     $debitname,
                     \qtype_accounting\amount_helper::decimal_amount(
-                        \qtype_accounting\amount_helper::parse_cents($debitamount, $this->numberformat)
+                        \qtype_accounting\amount_helper::parse_response_cents($debitamount, $this->numberformat)
                     ),
                     $creditname,
                     \qtype_accounting\amount_helper::decimal_amount(
-                        \qtype_accounting\amount_helper::parse_cents($creditamount, $this->numberformat)
+                        \qtype_accounting\amount_helper::parse_response_cents($creditamount, $this->numberformat)
                     )
                 );
             }
@@ -192,17 +205,7 @@ class qtype_accounting_question extends question_graded_automatically {
      * @return bool True if the response is complete.
      */
     public function is_complete_response(array $response): bool {
-        // A blank submission is allowed; amounts without an account still need a selection.
-        $hasamount = false;
-        foreach ($response as $field => $value) {
-            if (preg_match('/^(?:debit|credit)account_\d+$/', $field) && (int)$value > 0) {
-                return true;
-            }
-            if (preg_match('/^(?:debit|credit)amount_\d+$/', $field) && trim((string)$value) !== '') {
-                $hasamount = true;
-            }
-        }
-        return !$hasamount;
+        return $this->get_validation_error($response) === '';
     }
 
     /**
@@ -222,10 +225,23 @@ class qtype_accounting_question extends question_graded_automatically {
      * @return string The validation error message.
      */
     public function get_validation_error(array $response): string {
-        if (!$this->is_complete_response($response)) {
-            return get_string('pleaseenteranswer', 'qtype_accounting');
+        $hasaccount = false;
+        $hasamount = false;
+        foreach ($this->filter_response_fields($response) as $field => $value) {
+            if (preg_match('/^(?:debit|credit)account_\d+$/', $field) && (int)$value > 0) {
+                $hasaccount = true;
+            }
+            if (preg_match('/^(?:debit|credit)amount_\d+$/', $field) && trim((string)$value) !== '') {
+                $hasamount = true;
+                try {
+                    \qtype_accounting\amount_helper::parse_storable_cents((string)$value, $this->numberformat);
+                } catch (\InvalidArgumentException $exception) {
+                    return get_string('err_amountrange', 'qtype_accounting');
+                }
+            }
         }
-        return '';
+        // A blank submission is allowed; amounts without an account still need a selection.
+        return $hasamount && !$hasaccount ? get_string('pleaseenteranswer', 'qtype_accounting') : '';
     }
 
     /**
@@ -236,6 +252,8 @@ class qtype_accounting_question extends question_graded_automatically {
      * @return bool True if the responses are the same.
      */
     public function is_same_response(array $prevresponse, array $newresponse): bool {
+        $prevresponse = $this->filter_response_fields($prevresponse);
+        $newresponse = $this->filter_response_fields($newresponse);
         $max = \qtype_accounting\aggregator::max_index($prevresponse, $newresponse);
         for ($i = 0; $i <= $max; $i++) {
             $fields = ["debitaccount_{$i}", "debitamount_{$i}", "creditaccount_{$i}", "creditamount_{$i}"];
@@ -283,6 +301,9 @@ class qtype_accounting_question extends question_graded_automatically {
      * @return float The fraction of correctness (0 to 1).
      */
     protected function calculate_fraction(array $response): float {
+        if (!$this->is_gradable_response($response)) {
+            return 0.0;
+        }
         $scorer = new \qtype_accounting\scorer(
             $this->extraentrydeduction,
             (bool)$this->allornothinggrading,
@@ -291,7 +312,7 @@ class qtype_accounting_question extends question_graded_automatically {
             (bool)$this->strictpairs,
             (bool)$this->accountsonlyexception
         );
-        return $scorer->calculate_fraction($this->entries, $response);
+        return $scorer->calculate_fraction($this->entries, $this->filter_response_fields($response));
     }
 
     /**
@@ -304,7 +325,7 @@ class qtype_accounting_question extends question_graded_automatically {
      */
     public function clear_wrong_from_response(array $response) {
         $scorer = new \qtype_accounting\scorer(null, false, $this->numberformat);
-        $parts = $scorer->response_parts($this->entries, $response);
+        $parts = $scorer->response_parts($this->entries, $this->filter_response_fields($response));
         foreach ($response as $key => $value) {
             if (preg_match('/^(debit|credit)account_(\d+)$/', $key, $matches)) {
                 $status = $parts[$matches[1]][(int)$value] ?? [false, false];
@@ -329,7 +350,7 @@ class qtype_accounting_question extends question_graded_automatically {
         $right = 0;
         $total = 0;
         $scorer = new \qtype_accounting\scorer(null, false, $this->numberformat);
-        foreach ($scorer->response_parts($this->entries, $response) as $accounts) {
+        foreach ($scorer->response_parts($this->entries, $this->filter_response_fields($response)) as $accounts) {
             foreach ($accounts as $parts) {
                 $right += count(array_filter($parts));
                 $total += count($parts);

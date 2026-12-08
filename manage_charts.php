@@ -59,6 +59,7 @@ if ($action === 'delete' && $chartid) {
 }
 
 if ($action === 'export' && $chartid) {
+    require_sesskey();
     chart_page::send_chart_file(chart_page::get_template($chartid));
 }
 

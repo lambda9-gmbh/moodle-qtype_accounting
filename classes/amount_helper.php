@@ -27,6 +27,9 @@ class amount_helper {
     /** @var int Default minimum width of an amount input in pixels (site setting amountminwidth). */
     public const DEFAULT_MIN_WIDTH = 175;
 
+    /** @var int Largest amount in cents supported by the question's DECIMAL(15, 2) columns. */
+    private const MAX_CENTS = 999999999999999;
+
     /**
      * Get the minimum width of an amount input from the site setting.
      *
@@ -83,6 +86,41 @@ class amount_helper {
         }
         $cents = (int)$digits + ($decimals[2] >= '5' ? 1 : 0);
         return $matches[1] === '-' ? -$cents : $cents;
+    }
+
+    /**
+     * Parse an amount within the question's supported range.
+     *
+     * @param string $value The amount as entered.
+     * @param string $format Question number format.
+     * @return int The amount in cents.
+     * @throws \InvalidArgumentException If the amount is out of range.
+     */
+    public static function parse_storable_cents(string $value, string $format): int {
+        // A formatted amount fits comfortably within this bound, including rounding digits.
+        if (strlen($value) > 128) {
+            throw new \InvalidArgumentException('Amount text exceeds the supported length.');
+        }
+        $cents = self::parse_cents($value, $format);
+        if (abs($cents) > self::MAX_CENTS) {
+            throw new \InvalidArgumentException('Amount exceeds the supported range.');
+        }
+        return $cents;
+    }
+
+    /**
+     * Read a response amount, treating an out-of-range value in a saved response as absent.
+     *
+     * @param string $value The response amount.
+     * @param string $format Question number format.
+     * @return int The amount in cents, or zero when it is out of range.
+     */
+    public static function parse_response_cents(string $value, string $format): int {
+        try {
+            return self::parse_storable_cents($value, $format);
+        } catch (\InvalidArgumentException $exception) {
+            return 0;
+        }
     }
 
     /**

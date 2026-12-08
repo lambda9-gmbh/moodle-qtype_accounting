@@ -626,7 +626,7 @@ final class edit_form_test extends \advanced_testcase {
      * Accounts can be copied from a site template or from another question of the same question bank only.
      */
     public function test_copy_accounts(): void {
-        global $PAGE, $USER;
+        global $DB, $PAGE, $USER;
         $this->resetAfterTest();
         $this->setAdminUser();
         $PAGE->set_url('/question/bank/editquestion/question.php');
@@ -650,10 +650,11 @@ final class edit_form_test extends \advanced_testcase {
             'debitaccount' => [1], 'creditaccount' => [1],
         ]);
 
-        $render = function (string $source) use ($category, $context, $USER): \DOMXPath {
+        $render = function (string $source, int $rows = 2) use ($category, $context, $USER): \DOMXPath {
             \qtype_accounting_edit_form::mock_submit([
                 'category' => $category->id . ',' . $context->id, 'accounts' => 'Own account',
                 'copyaccounts' => 1, 'copyaccountsfrom' => $source,
+                'noentries' => $rows,
             ]);
             $form = new \qtype_accounting_edit_form(
                 new \moodle_url('/question/bank/editquestion/question.php'),
@@ -680,5 +681,27 @@ final class edit_form_test extends \advanced_testcase {
         $this->assertSame('Sibling account', trim($xpath->evaluate('string(//textarea[@name="accounts"])')));
         $xpath = $render('q-' . $outsider->id);
         $this->assertSame('Own account', trim($xpath->evaluate('string(//textarea[@name="accounts"])')));
+
+        $editor = $this->getDataGenerator()->create_user();
+        $role = $this->getDataGenerator()->create_role();
+        assign_capability('moodle/question:viewmine', CAP_ALLOW, $role, $context->id);
+        role_assign($role, $editor->id, $context->id);
+        $this->setUser($editor);
+        $source = 'q-' . $sibling->id;
+        $this->assertSame([], question_accounts::get_source_names($source, $context));
+        $this->assertArrayNotHasKey(
+            get_string('copyaccounts_questions', 'qtype_accounting'),
+            question_accounts::get_copy_sources($context)
+        );
+
+        $DB->set_field('question', 'createdby', $editor->id, ['id' => $sibling->id]);
+        $this->assertSame(['Sibling account'], question_accounts::get_source_names($source, $context));
+        $DB->set_field('question_versions', 'status', 'hidden', ['questionid' => $sibling->id]);
+        $this->assertSame([], question_accounts::get_source_names($source, $context));
+
+        $this->setAdminUser();
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('err_entrylimit', 'qtype_accounting', entry_helper::MAX_ENTRIES));
+        $render('', entry_helper::MAX_ENTRIES + 1);
     }
 }

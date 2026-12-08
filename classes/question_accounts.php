@@ -16,6 +16,8 @@
 
 namespace qtype_accounting;
 
+use core_question\local\bank\question_version_status;
+
 /**
  * The accounts of a question version.
  *
@@ -90,11 +92,11 @@ class question_accounts {
         $names = [];
         foreach ($lines as $line) {
             $name = trim((string)$line);
-            if ($name !== '' && !in_array($name, $names, true)) {
-                $names[] = $name;
+            if ($name !== '') {
+                $names[$name] = $name;
             }
         }
-        return $names;
+        return array_values($names);
     }
 
     /**
@@ -208,21 +210,30 @@ class question_accounts {
         $questions = [];
         if ($context) {
             $records = $DB->get_records_sql(
-                "SELECT q.id, q.name, qc.name AS categoryname
+                "SELECT q.id, q.name, q.createdby, qc.contextid, qc.name AS categoryname
                    FROM {question} q
                    JOIN {question_versions} qv ON qv.questionid = q.id
                    JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
                    JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
                   WHERE qc.contextid = :contextid AND q.qtype = :qtype AND q.id <> :exclude
+                    AND qv.status <> :hidden
                     AND qv.version = (SELECT MAX(v.version) FROM {question_versions} v
                                        WHERE v.questionbankentryid = qbe.id)
                     AND EXISTS (SELECT 1 FROM {" . self::TABLE . "} a WHERE a.questionid = q.id)
                ORDER BY qc.name, q.name",
-                ['contextid' => $context->id, 'qtype' => 'accounting', 'exclude' => $excludequestionid],
+                [
+                    'contextid' => $context->id,
+                    'qtype' => 'accounting',
+                    'exclude' => $excludequestionid,
+                    'hidden' => question_version_status::QUESTION_STATUS_HIDDEN,
+                ],
                 0,
                 500
             );
             foreach ($records as $record) {
+                if (!question_has_capability_on($record, 'view')) {
+                    continue;
+                }
                 $questions['q-' . $record->id] = format_string($record->categoryname, true, ['context' => $context])
                     . ': ' . format_string($record->name, true, ['context' => $context]);
             }
@@ -258,7 +269,26 @@ class question_accounts {
             $accounts = account_manager::get_for_chart($id, 'sortorder, accountname');
             return array_values(array_map(fn($account) => $account->accountname, $accounts));
         }
-        if (!$context || chart_manager::get_question_context($id)?->id !== $context->id) {
+        if (!$context) {
+            return [];
+        }
+        $question = $DB->get_record_sql(
+            "SELECT q.id, q.createdby, qc.contextid
+               FROM {question} q
+               JOIN {question_versions} qv ON qv.questionid = q.id
+               JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
+               JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
+              WHERE q.id = :id AND qc.contextid = :contextid AND q.qtype = :qtype AND qv.status <> :hidden
+                AND qv.version = (SELECT MAX(v.version) FROM {question_versions} v
+                                   WHERE v.questionbankentryid = qbe.id)",
+            [
+                'id' => $id,
+                'contextid' => $context->id,
+                'qtype' => 'accounting',
+                'hidden' => question_version_status::QUESTION_STATUS_HIDDEN,
+            ]
+        );
+        if (!$question || !question_has_capability_on($question, 'view')) {
             return [];
         }
         return array_values(array_map(fn($account) => $account->accountname, self::get($id)));

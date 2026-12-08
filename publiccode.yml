@@ -23,7 +23,7 @@ organisation:
 dependsOn:
   open:
     - name: Moodle
-      versionMin: "4.5"
+      versionMin: "4.5.3"
     - name: PHP
       versionMin: "8.1"
     - name: MariaDB
@@ -55,12 +55,12 @@ description:
     genericName: Moodle question type
     shortDescription: >-
       Moodle question type for practising double-entry bookkeeping with
-      course-scoped charts of accounts and weighted partial-credit grading.
+      question-specific accounts and weighted partial-credit grading.
     longDescription: |
       The Accounting Entry question type lets Moodle teachers
       assess double-entry bookkeeping directly in a quiz. Students record one
-      or more journal entries by picking debit and credit accounts from a
-      course-scoped chart of accounts and entering amounts. Compound bookings
+      or more journal entries by picking debit and credit accounts from the
+      question's own account list and entering amounts. Compound bookings
       (for example, split-VAT entries) are supported through multiple
       correct-answer rows per question.
 
@@ -73,25 +73,23 @@ description:
       formats. The scorer aggregates entries by account on each side so the
       order in which a student types their entries does not affect the score.
 
-      Charts of accounts are managed inside Moodle, scoped to each course.
-      Teachers can create charts manually, upload them as UTF-8 or
-      Windows-1252 CSV files, edit and reorder accounts, and download charts
-      again as CSV. Optional decoy accounts can be added to the student-facing
-      dropdowns to discourage process-of-elimination guessing. Questions and
-      their referenced chart of accounts are preserved across Moodle's
+      Teachers can enter a question's accounts or copy them from a site-wide
+      chart template or another question in the same question bank. Site-wide
+      templates can be created manually, imported from CSV, text or ODS, and
+      downloaded as CSV. Optional decoy accounts in the dropdowns discourage
+      guessing by elimination. Questions retain their own accounts across Moodle's
       standard question import/export and course backup/restore flows.
 
-      The plugin is built for Moodle 4.5 LTS and later, has been verified
-      against Moodle 4.5 LTS through 5.1, and runs on both MariaDB and
-      PostgreSQL. It has no external service dependencies. It was developed
-      for Hochschule Flensburg by lambda9.
+      The plugin supports Moodle 4.5.3 through the 5.3 LTS series and runs
+      on both MariaDB and PostgreSQL. It has no external service dependencies.
+      It was developed for Hochschule Flensburg by lambda9.
     features:
       - Two-sided journal entry table with Debit and Credit columns
       - Per-field weighting for partial-credit grading
       - Optional all-or-nothing grading mode
       - Configurable penalty for extra accounts the student names
-      - Course-scoped charts of accounts managed inside Moodle
-      - CSV import and export of charts of accounts (UTF-8 / Windows-1252)
+      - Question-specific accounts and site-wide chart templates
+      - CSV, text and ODS import and CSV export for chart templates
       - Optional decoy accounts in account dropdowns
       - Native account dropdowns on desktop and mobile
       - "Per-field colour feedback after submission, with side-level summary"
@@ -106,13 +104,13 @@ description:
     localisedName: Buchungssatz (Accounting Entry)
     genericName: Moodle-Fragetyp
     shortDescription: >-
-      Moodle-Fragetyp zum Üben von Buchungssätzen mit kursbezogenen Kontenrahmen
+      Moodle-Fragetyp zum Üben von Buchungssätzen mit fragebezogenen Kontenlisten
       und gewichteter Teilbewertung.
     longDescription: |
       Der Fragetyp „Buchungssatz“ ermöglicht die
       Prüfung der doppelten Buchführung direkt in einem Moodle-Test.
       Studierende erfassen einen oder mehrere Buchungssätze, indem sie
-      Soll- und Habenkonten aus einem kursbezogenen Kontenrahmen
+      Soll- und Habenkonten aus der Kontenliste der Frage
       auswählen und die jeweiligen Beträge eintragen. Auch zusammengesetzte
       Buchungssätze (zum Beispiel mit aufgeteilter Vorsteuer) werden über
       mehrere Antwortzeilen unterstützt.
@@ -127,26 +125,25 @@ description:
       aggregiert die Antworten pro Konto und Seite, sodass die
       Reihenfolge der Eingaben keinen Einfluss auf das Ergebnis hat.
 
-      Kontenrahmen werden direkt in Moodle verwaltet und sind dem
-      jeweiligen Kurs zugeordnet. Sie können manuell angelegt, als
-      UTF-8- oder Windows-1252-CSV-Datei hochgeladen, bearbeitet,
-      umsortiert und wieder als CSV exportiert werden. Optionale
-      Ablenkungskonten in den Auswahllisten erschweren das Raten nach
-      dem Ausschlussprinzip. Fragen und die zugehörigen Kontenrahmen
+      Lehrende können die Konten einer Frage direkt eingeben oder sie aus
+      einer systemweiten Kontenrahmenvorlage oder einer anderen Frage derselben
+      Fragensammlung kopieren. Vorlagen lassen sich manuell anlegen, aus
+      CSV-, Text- oder ODS-Dateien importieren und als CSV exportieren.
+      Optionale Ablenkungskonten erschweren das Raten nach dem Ausschlussprinzip.
+      Die fragebezogenen Kontenlisten
       bleiben beim Moodle-Import/-Export und beim Kurs-Backup
       erhalten.
 
-      Das Plugin ist für Moodle 4.5 LTS und neuer entwickelt, gegen
-      Moodle 4.5 LTS bis 5.1 verifiziert und läuft sowohl auf MariaDB
-      als auch auf PostgreSQL. Externe Dienste werden nicht benötigt.
+      Das Plugin unterstützt Moodle 4.5.3 bis zur LTS-Reihe 5.3 und läuft
+      sowohl auf MariaDB als auch auf PostgreSQL. Externe Dienste werden nicht benötigt.
       Entwickelt wurde es für die Hochschule Flensburg von lambda9.
     features:
       - Zweispaltige Buchungsmaske (Soll / Haben)
       - Feldweise Gewichtung für Teilbewertung
       - Optionale Alles-oder-Nichts-Bewertung
       - Konfigurierbarer Abzug für zusätzliche falsche Konten
-      - "Kursbezogene Kontenrahmen, direkt in Moodle verwaltet"
-      - CSV-Import und -Export von Kontenrahmen (UTF-8 / Windows-1252)
+      - Fragebezogene Kontenlisten und systemweite Kontenrahmenvorlagen
+      - CSV-, Text- und ODS-Import sowie CSV-Export für Kontenrahmenvorlagen
       - Optionale Ablenkungskonten in den Kontoauswahllisten
       - Native Kontoauswahl auf Desktop und Mobilgeräten
       - Feldweise Farbrückmeldung nach Abgabe inklusive Seitenfazit

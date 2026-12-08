@@ -182,8 +182,8 @@ class chart_manager {
     /**
      * Export accounts as a single-column CSV file (one account per line, no header).
      *
-     * Names containing a comma, a double quote or a line break are quoted as in RFC 4180;
-     * other names are written as they are, so the file stays readable as a plain list.
+     * Quote CSV and common spreadsheet delimiters. Prefix formula-like names with a tab
+     * inside the quoted field to keep them literal in Excel. The chart importer trims this tab.
      *
      * @param int $chartid Chart ID.
      * @return string CSV content with one account name per record.
@@ -194,7 +194,10 @@ class chart_manager {
         $output = '';
         foreach ($accounts as $account) {
             $name = $account->accountname;
-            if (preg_match('/[",\r\n]/', $name)) {
+            if (preg_match('/^[\p{Z}\p{C}]*[=+@＝＋－＠-]/u', $name)) {
+                $name = "\t" . $name;
+            }
+            if (preg_match('/[",;\t\r\n]/', $name)) {
                 $name = '"' . str_replace('"', '""', $name) . '"';
             }
             $output .= $name . "\n";

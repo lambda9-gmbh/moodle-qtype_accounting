@@ -402,6 +402,10 @@ class qtype_accounting_edit_form extends question_edit_form {
         $existing = count($this->question->options->entries ?? []);
         $initial = $existing > 0 ? $existing : 2;
         $oldrepeats = $this->optional_param('noentries', $initial, PARAM_INT);
+        $limit = max(\qtype_accounting\entry_helper::MAX_ENTRIES, $initial);
+        if ($oldrepeats < 0 || $oldrepeats > $limit) {
+            throw new \moodle_exception('err_entrylimit', 'qtype_accounting', '', $limit);
+        }
         $addside = $this->optional_param('accountingaddside', '', PARAM_ALPHA);
         $adding = $this->optional_param('addentries', '', PARAM_RAW) !== '';
 
@@ -411,11 +415,14 @@ class qtype_accounting_edit_form extends question_edit_form {
             $options,
             'noentries',
             'addentries',
-            1,
+            $oldrepeats < $limit ? 1 : 0,
             get_string('addentry', 'qtype_accounting'),
             true,
             'deleteentry'
         );
+        if ($repeats >= $limit) {
+            $mform->getElement('addentries')->setAttribute('disabled', 'disabled');
+        }
         $sidecounts = ['debit' => 0, 'credit' => 0];
         for ($i = 0; $i < $repeats; $i++) {
             if (!$mform->elementExists("entry[$i]")) {
@@ -487,7 +494,9 @@ class qtype_accounting_edit_form extends question_edit_form {
             foreach ((array)($data[$field] ?? []) as $i => $value) {
                 $value = trim((string)$value);
                 $data[$field][$i] = $value === '' ? '' :
-                    \qtype_accounting\amount_helper::decimal_amount(\qtype_accounting\amount_helper::parse_cents($value, $format));
+                    \qtype_accounting\amount_helper::decimal_amount(
+                        \qtype_accounting\amount_helper::parse_storable_cents($value, $format)
+                    );
             }
         }
         return $data;
@@ -618,7 +627,13 @@ class qtype_accounting_edit_form extends question_edit_form {
         // are missing from the validated data; the raw submission still holds them.
         $selected = array_intersect_key($this->_form->getSubmitValues(), ['debitaccount' => 1, 'creditaccount' => 1]);
         $errors = $this->validate_available_accounts($selected + $data, $errors);
-        $entryerrors = (new \qtype_accounting\entry_validator())->validate($this->normalise_amounts($data), []);
+        try {
+            $normalised = $this->normalise_amounts($data);
+        } catch (\InvalidArgumentException $exception) {
+            $errors['balancevalidation'] = get_string('err_amountrange', 'qtype_accounting');
+            return $errors;
+        }
+        $entryerrors = (new \qtype_accounting\entry_validator())->validate($normalised, []);
         foreach ($entryerrors as $field => $message) {
             // Errors of fields within an entry are shown at the entry's group.
             if (preg_match('/^(?:debit|credit)amount\[(\d+)\]$/', $field, $matches)) {

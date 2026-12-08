@@ -83,7 +83,9 @@ class setting_sitecharts extends \admin_setting {
             $rows[] = [
                 'name' => $name,
                 'editurl' => (new moodle_url('/question/type/accounting/edit_chart.php', ['chartid' => $chart->id]))->out(false),
-                'exporturl' => (new moodle_url($manageurl, ['action' => 'export', 'chartid' => $chart->id]))->out(false),
+                'exporturl' => (new moodle_url($manageurl, [
+                    'action' => 'export', 'chartid' => $chart->id, 'sesskey' => sesskey(),
+                ]))->out(false),
                 'deleteurl' => (new moodle_url($manageurl, ['action' => 'delete', 'chartid' => $chart->id]))->out(false),
                 'confirmmessage' => get_string('confirmdelete', 'qtype_accounting', $name),
                 'accountcount' => (int)($counts[$chart->id] ?? 0),

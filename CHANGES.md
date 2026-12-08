@@ -16,7 +16,7 @@ and the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - Site settings to hide the leading "Dr." / "Per" column, set the minimum width of the amount inputs, and hide the "Number of additional accounts in selection list" option.
 - Selectable currency symbol (€, $, £, CHF or none) after the amount fields, in the review and in the correct answer, with a site default.
 - ODS chart uploads and account imports, reading column A of the first worksheet with the same header and duplicate handling as CSV imports.
-- GitHub Actions checks for Moodle 4.5 and 5.1 on MariaDB and PostgreSQL, using the standard Moodle Plugin CI setup. Added number-format, restore-attempt, hint-option, no-JavaScript form, and atomic-import regressions.
+- GitHub Actions checks for Moodle 4.5, 5.0, 5.1, 5.2 and 5.3 on MariaDB and PostgreSQL, using the standard Moodle Plugin CI setup. Added number-format, restore-attempt, hint-option, no-JavaScript form, and atomic-import regressions.
 - Working interactive hint options for clearing incorrect fields and showing correct parts, random-question selection, and response-analysis classifications.
 - Native Android testing helper for the official Moodle 5.2.1 APK, with a dedicated emulator, local server connection, and DE/US sample quizzes.
 - Moodle App question handler with debit/credit entry cards, multiple entries, local-answer restoration, explicit clearing of deleted entries, and read-only review. Deployment requires a Moodle upgrade/cache purge and refreshing the site's app session.
@@ -25,10 +25,9 @@ and the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Changed
 - Additional account limit: `0` shows only accounts used in the correct answer; `All` (the default) and an empty field show the entire chart. Existing All settings are preserved on upgrade. Updated German and English help.
 - Template pages use Moodle's building blocks: templates and their accounts are renamed in place, accounts are added in a modal form, deletions are confirmed in modals, and the lists are Mustache templates.
-- Requires Moodle 4.5.2, which provides the question identity hash API used to avoid duplicate questions on restore (MDL-83541).
+- Supports Moodle 4.5 LTS through 5.3 LTS. The minimum patch release is 4.5.3, which provides the question identity hash API used to avoid duplicate questions on restore (MDL-83541).
 - Each question version has its own account list (`qtype_accounting_qaccounts`), entered in the question form one account per line. Changing a template, another question or a later version no longer changes existing questions, their correct answers or their attempts. Accounts keep their key across versions while their name is unchanged; regrading with another version is refused if that version does not keep every account. The upgrade copies each course chart's accounts into the questions using it, with the former account IDs as keys, so correct answers and saved attempts stay valid; course charts are then removed and site-wide charts remain as templates. Backups and XML exports of earlier versions are imported the same way.
 - The correct answer in the question form uses Moodle's form API: one repeated group per entry with debit and credit account and amount, a weights group, **Add Entry** and a **Delete** button per entry (`repeat_elements`). The hand-built entry table, its JSON configuration, the hidden-field synchronisation and the no-JavaScript fallback controls are gone; amounts are entered in the question's number format, and JavaScript only updates the account options while the account list is edited and formats the amounts.
-- GitHub Actions also run the full check suite against Moodle 5.2 and 5.3 on MariaDB and PostgreSQL.
 - The booking table, the correct answer and the feedback summary are rendered from Mustache templates (renderables in `classes/output/`), so themes can override them. The HTML structure used by the JavaScript and the Moodle App is unchanged.
 
 ### Removed
@@ -36,6 +35,11 @@ and the plugin follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - Course charts of accounts with their management pages in the course, the capability `qtype/accounting:managecharts`, and the chart selection in the question form; questions have their own accounts instead.
 
 ### Fixed
+- Account copying respects Moodle's question-view permissions and excludes hidden or superseded question versions.
+- The question editor bounds requested booking rows. Quiz grading and review handle out-of-range amounts and ignore saved response fields outside the question's row range.
+- Chart uploads enforce size and account-count limits. CSV downloads quote common delimiters and protect formula-like account names when opened in Excel.
+- Moodle privacy exports include the chart templates last modified by the requesting user and their modification times.
+- Screen readers can distinguish debit and credit account and amount fields by their labels.
 - Template downloads quote account names containing commas, quotes or line breaks as CSV fields, and imports read such quoted names back.
 - Numeric account names such as `1200` are kept as text when importing Moodle XML.
 - Card view labels are linked to their controls, delete buttons there have accessible names, and account selects use the full card width.

@@ -37,6 +37,34 @@ require_once($CFG->dirroot . '/question/type/accounting/question.php');
  */
 final class question_test extends \advanced_testcase {
     /**
+     * Amounts outside the stored range are rejected without breaking the attempt summary.
+     */
+    public function test_out_of_range_amount_validation(): void {
+        $question = \test_question_maker::make_question('accounting', 'simple_debit_credit');
+        $question->numberformat = 'us';
+        $response = $question->get_correct_response();
+        $response['debitamount_0'] = '10000000000000.00';
+        $this->assertFalse($question->is_gradable_response($response));
+        $this->assertSame(get_string('err_amountrange', 'qtype_accounting'), $question->get_validation_error($response));
+        $this->assertSame([0, question_state::$gradedwrong], $question->grade_response($response));
+        $this->assertIsString($question->summarise_response($response));
+    }
+
+    /**
+     * Only the question's supported booking rows contribute to a restored attempt.
+     */
+    public function test_filter_response_fields_respects_row_limit(): void {
+        $question = \test_question_maker::make_question('accounting', 'simple_debit_credit');
+        $response = $question->get_correct_response();
+        $lastindex = qtype_accounting_question::MAX_ENTRIES - 1;
+        $expected = $response + ["debitaccount_{$lastindex}" => 1];
+        $this->assertSame(
+            $expected,
+            $question->filter_response_fields($expected + ['debitaccount_' . ($lastindex + 1) => 1])
+        );
+    }
+
+    /**
      * Hint files follow interactive hint progression and feedback visibility.
      */
     public function test_hint_file_access_follows_applicable_hint(): void {

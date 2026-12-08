@@ -26,8 +26,17 @@ namespace qtype_accounting;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class import_helper {
+    /** @var int Maximum upload size in bytes. */
+    public const MAX_FILE_SIZE = 2097152;
+
+    /** @var int Maximum number of distinct accounts in one import. */
+    private const MAX_ACCOUNTS = 10000;
+
     /** @var int Maximum uncompressed ODS content size (16 MiB). */
     private const MAX_ODS_SIZE = 16777216;
+
+    /** @var int Maximum markup delimiters before constructing the ODS document tree. */
+    private const MAX_ODS_MARKUP = 250000;
 
     /**
      * Parse an uploaded chart, selecting the reader by its filename.
@@ -37,6 +46,9 @@ class import_helper {
      * @return array Chart name and accounts.
      */
     public static function parse_file(string $data, string $filename = ''): array {
+        if (strlen($data) > self::MAX_FILE_SIZE) {
+            throw new \moodle_exception('csvfiletoolarge', 'qtype_accounting');
+        }
         if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) === 'ods') {
             return self::parse_ods($data, $filename);
         }
@@ -60,7 +72,10 @@ class import_helper {
         $previous = libxml_use_internal_errors(true);
         try {
             // Do not load DTDs or substitute entities from an uploaded document.
-            if ($xml === '' || !$document->loadXML($xml, LIBXML_NONET) || $document->doctype !== null) {
+            if (
+                $xml === '' || substr_count($xml, '<') > self::MAX_ODS_MARKUP
+                || !$document->loadXML($xml, LIBXML_NONET) || $document->doctype !== null
+            ) {
                 throw new \moodle_exception('odsinvalid', 'qtype_accounting');
             }
         } finally {
@@ -76,22 +91,24 @@ class import_helper {
         if (!$sheet) {
             throw new \moodle_exception('odsinvalid', 'qtype_accounting');
         }
-        self::expand_ods_spaces($xpath, $sheet);
+        return self::parse_lines(self::read_ods_rows($xpath, $sheet), $filename);
+    }
 
-        $lines = [];
+    /**
+     * Read the first cell of each worksheet row.
+     *
+     * @param \DOMXPath $xpath Namespace-aware query helper.
+     * @param \DOMElement $sheet First worksheet.
+     * @return \Generator The displayed account names.
+     */
+    private static function read_ods_rows(\DOMXPath $xpath, \DOMElement $sheet): \Generator {
         foreach ($xpath->query('.//table:table-row', $sheet) as $row) {
             $cell = $xpath->query('./table:table-cell | ./table:covered-table-cell', $row)->item(0);
             if (!$cell || $cell->localName === 'covered-table-cell') {
                 continue;
             }
-            $paragraphs = [];
-            foreach ($xpath->query('./text:p', $cell) as $paragraph) {
-                $paragraphs[] = $paragraph->textContent;
-            }
-            $lines[] = preg_replace('/\R/u', ' ', implode(' ', $paragraphs));
+            yield self::read_ods_cell($xpath, $cell);
         }
-
-        return self::parse_csv(implode("\n", $lines), $filename);
     }
 
     /**
@@ -115,7 +132,7 @@ class import_helper {
                     throw new \moodle_exception('odsinvalid', 'qtype_accounting');
                 }
                 $xml = $zip->getFromName('content.xml', self::MAX_ODS_SIZE + 1);
-                if ($xml === false) {
+                if ($xml === false || strlen($xml) > self::MAX_ODS_SIZE) {
                     throw new \moodle_exception('odsinvalid', 'qtype_accounting');
                 }
             } finally {
@@ -129,20 +146,40 @@ class import_helper {
     }
 
     /**
-     * Expand ODF whitespace elements to text, bounded by the account name length.
+     * Read one ODF cell, expanding whitespace only within its account name.
      *
      * @param \DOMXPath $xpath Namespace-aware query helper.
-     * @param \DOMElement $sheet First worksheet.
+     * @param \DOMElement $cell First cell in a worksheet row.
+     * @return string The displayed account name.
      */
-    private static function expand_ods_spaces(\DOMXPath $xpath, \DOMElement $sheet): void {
-        // ODF represents spaces and tabs with elements rather than text nodes.
-        foreach ($xpath->query('.//text:s | .//text:tab | .//text:line-break', $sheet) as $space) {
-            $count = $space->localName === 's' ? max(1, (int)$space->getAttributeNS(
-                'urn:oasis:names:tc:opendocument:xmlns:text:1.0',
-                'c'
-            )) : 1;
-            $space->appendChild($sheet->ownerDocument->createTextNode(str_repeat(' ', min($count, 255))));
+    private static function read_ods_cell(\DOMXPath $xpath, \DOMElement $cell): string {
+        $name = '';
+        $limit = question_accounts::MAX_NAME_LENGTH;
+        foreach ($xpath->query('./text:p', $cell) as $paragraph) {
+            if ($name !== '') {
+                $name .= ' ';
+            }
+            foreach ($xpath->query('.//text() | .//text:s | .//text:tab | .//text:line-break', $paragraph) as $node) {
+                if ($node instanceof \DOMText) {
+                    $name .= $node->data;
+                } else {
+                    $count = $node->localName === 's' ? (int)$node->getAttributeNS(
+                        'urn:oasis:names:tc:opendocument:xmlns:text:1.0',
+                        'c'
+                    ) : 1;
+                    $name .= str_repeat(' ', max(1, min($count, $limit + 1)));
+                }
+                // Bound the bytes before measuring Unicode characters below.
+                if (strlen($name) > 4 * $limit) {
+                    throw new \moodle_exception('err_accountnametoolong', 'qtype_accounting', '', $limit);
+                }
+            }
         }
+        $name = trim(preg_replace('/\R/u', ' ', $name));
+        if (\core_text::strlen($name) > $limit) {
+            throw new \moodle_exception('err_accountnametoolong', 'qtype_accounting', '', $limit);
+        }
+        return $name;
     }
 
     /** @var array Known header keywords to skip (lowercase). User-supplied CSV headers
@@ -173,11 +210,17 @@ class import_helper {
      */
     public static function parse_csv(string $data, string $filename = ''): array {
         $data = self::normalize_encoding($data);
-        $lines = self::read_lines(trim($data));
-        if (empty($lines)) {
-            throw new \Exception(get_string('csvempty', 'qtype_accounting'));
-        }
+        return self::parse_lines(self::read_lines(trim($data)), $filename);
+    }
 
+    /**
+     * Validate and deduplicate account names from either file reader.
+     *
+     * @param iterable $lines The account names in file order.
+     * @param string $filename The original filename.
+     * @return array Chart name and account records.
+     */
+    private static function parse_lines(iterable $lines, string $filename): array {
         // Use filename (without extension) as chart name, or fall back to auto-generated name.
         if (!empty($filename)) {
             $chartname = pathinfo($filename, PATHINFO_FILENAME);
@@ -207,6 +250,9 @@ class import_helper {
             if (isset($accounts[$line])) {
                 continue;
             }
+            if ($sortorder >= self::MAX_ACCOUNTS) {
+                throw new \moodle_exception('csvaccountlimit', 'qtype_accounting', '', self::MAX_ACCOUNTS);
+            }
 
             $accounts[$line] = [
                 'accountname' => $line,
@@ -215,7 +261,7 @@ class import_helper {
         }
 
         if (empty($accounts)) {
-            throw new \Exception(get_string('csvnoentries', 'qtype_accounting'));
+            throw new \Exception(get_string($firstnonemptyseen ? 'csvnoentries' : 'csvempty', 'qtype_accounting'));
         }
 
         return [
@@ -230,19 +276,20 @@ class import_helper {
      * Only the double quote is special: commas and semicolons stay part of the name, as in earlier exports.
      *
      * @param string $data UTF-8 text.
-     * @return string[] The lines, with quoted fields unquoted.
+     * @return \Generator The lines, with quoted fields unquoted.
      */
-    private static function read_lines(string $data): array {
+    private static function read_lines(string $data): \Generator {
         $handle = fopen('php://temp', 'r+');
         fwrite($handle, preg_replace('/\r\n?/', "\n", $data));
         rewind($handle);
-        $lines = [];
-        // The unit separator never occurs in names, so every line is read as one field.
-        while (($row = fgetcsv($handle, null, "\x1F", '"', '')) !== false) {
-            $lines[] = (string)($row[0] ?? '');
+        try {
+            // The unit separator never occurs in names, so every line is read as one field.
+            while (($row = fgetcsv($handle, null, "\x1F", '"', '')) !== false) {
+                yield (string)($row[0] ?? '');
+            }
+        } finally {
+            fclose($handle);
         }
-        fclose($handle);
-        return $lines;
     }
 
     /**

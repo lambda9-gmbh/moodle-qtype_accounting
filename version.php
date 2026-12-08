@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_accounting';
 $plugin->version = 2026113002;
-$plugin->requires = 2024100702; // Moodle 4.5.2, for the question identity hash API (MDL-83541).
-$plugin->supported = [405, 501]; // Tested against Moodle 4.5 LTS through 5.1.
+$plugin->requires = 2024100703; // Moodle 4.5.3, for the question identity hash API (MDL-83541).
+$plugin->supported = [405, 503]; // Moodle 4.5 LTS through 5.3 LTS.
 $plugin->maturity = MATURITY_STABLE;
 $plugin->release = '2.0.0';

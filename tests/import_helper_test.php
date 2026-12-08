@@ -65,6 +65,15 @@ final class import_helper_test extends \advanced_testcase {
     }
 
     /**
+     * The import API enforces the upload size independently of the file picker.
+     */
+    public function test_import_rejects_oversized_file(): void {
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('csvfiletoolarge', 'qtype_accounting'));
+        import_helper::parse_file(str_repeat(' ', import_helper::MAX_FILE_SIZE + 1), 'chart.csv');
+    }
+
+    /**
      * An ODS upload can create a chart and append missing accounts to it.
      *
      */
@@ -374,7 +383,7 @@ final class import_helper_test extends \advanced_testcase {
     public function test_export_import_round_trip(): void {
         $this->resetAfterTest();
 
-        $names = ['1200 Bank', 'Bank, Girokonto', 'Konto "A"', "Zwei\nZeilen"];
+        $names = ['1200 Bank', 'Bank, Girokonto', 'Konto "A"', "Zwei\nZeilen", '+ Zuschläge', 'Bank; Girokonto'];
         $chartid = chart_manager::create_chart('Round trip', \context_system::instance()->id);
         foreach ($names as $sortorder => $name) {
             account_manager::add($chartid, $name, $sortorder);
@@ -383,6 +392,8 @@ final class import_helper_test extends \advanced_testcase {
         $output = chart_manager::export_to_csv($chartid);
         $this->assertStringContainsString("1200 Bank\n", $output);
         $this->assertStringContainsString('"Bank, Girokonto"', $output);
+        $this->assertStringContainsString("\"\t+ Zuschläge\"", $output);
+        $this->assertStringContainsString('"Bank; Girokonto"', $output);
 
         $result = import_helper::parse_csv($output);
         $this->assertEqualsCanonicalizing($names, array_column($result['accounts'], 'accountname'));

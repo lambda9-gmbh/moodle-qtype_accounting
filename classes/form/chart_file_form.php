@@ -16,6 +16,8 @@
 
 namespace qtype_accounting\form;
 
+use qtype_accounting\import_helper;
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/formslib.php');
@@ -32,7 +34,7 @@ require_once($CFG->libdir . '/formslib.php');
  */
 class chart_file_form extends \moodleform {
     /** @var int Maximum upload size in bytes. */
-    public const MAX_BYTES = 2097152;
+    public const MAX_BYTES = import_helper::MAX_FILE_SIZE;
 
     /**
      * Define the form elements.
@@ -58,16 +60,42 @@ class chart_file_form extends \moodleform {
      * @return \stored_file|null The file, or null if the draft area is empty.
      */
     public function get_uploaded_file(): ?\stored_file {
-        global $USER;
         $data = $this->get_data();
-        if (!$data) {
+        return $data ? $this->get_draft_file((int)$data->chartcsvfile) : null;
+    }
+
+    /**
+     * Enforce the import size limit before reading a file from the draft area.
+     *
+     * @param array $data Submitted form data.
+     * @param array $files Uploaded files.
+     * @return array Validation errors.
+     */
+    public function validation($data, $files): array {
+        $errors = parent::validation($data, $files);
+        $file = $this->get_draft_file((int)($data['chartcsvfile'] ?? 0));
+        if ($file && $file->get_filesize() > self::MAX_BYTES) {
+            $errors['chartcsvfile'] = get_string('csvfiletoolarge', 'qtype_accounting');
+        }
+        return $errors;
+    }
+
+    /**
+     * Retrieve the selected file from the current user's draft area.
+     *
+     * @param int $draftid Draft item ID.
+     * @return \stored_file|null The selected file.
+     */
+    private function get_draft_file(int $draftid): ?\stored_file {
+        global $USER;
+        if (!$draftid) {
             return null;
         }
         $files = get_file_storage()->get_area_files(
             \context_user::instance($USER->id)->id,
             'user',
             'draft',
-            $data->chartcsvfile,
+            $draftid,
             'id DESC',
             false
         );

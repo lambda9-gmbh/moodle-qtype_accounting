@@ -87,9 +87,8 @@ After submission, every field is highlighted individually — green for correct,
 
 ## Requirements
 
-- **Moodle 4.5.2** or later (build `2024100702`+), which provides the question identity hash API used on restore (MDL-83541). Verified against branches **4.5 LTS through 5.1**.
-- **PHP 8.1** or later (8.2 recommended).
-- A supported database — verified against **MariaDB 10.11** and **PostgreSQL 16**.
+- **Moodle 4.5 LTS through 5.3 LTS**. The minimum patch release is **4.5.3** (build `2024100703`), which provides the question identity hash API used on restore (MDL-83541).
+- Use a **PHP version and database supported by your Moodle release**. Moodle 5.3 supports PHP 8.3 and 8.4. For the databases in the plugin's CI matrix, Moodle 5.3 requires at least MariaDB 11.4 or PostgreSQL 17.
 
 The plugin has no external service dependencies. It does not require Composer, Node, or any third-party hosted service to run.
 
@@ -132,7 +131,7 @@ for the app theme, and submits explicit native hidden fields for every answer.
 
 ### From source
 
-1. Place the plugin source so that `version.php` sits at `<moodledir>/question/type/accounting/version.php`.
+1. Place the plugin source so that `version.php` sits at `<moodledir>/question/type/accounting/version.php` on Moodle 4.5 and 5.0, or `<moodledir>/public/question/type/accounting/version.php` on Moodle 5.1 and later.
 2. As a site administrator, visit **Site administration → Notifications**. Moodle will detect the new plugin and run `install.xml`.
 
 The settings page (**Site administration → Plugins → Question types → Accounting Entry**) sets the default grading mode and the site-wide grading rules for points mode (see [Grading model](#grading-model)), controls whether the leading "Dr." / "Per" label column of the booking table is shown (default: shown), sets the minimum width of the amount inputs (default: 175 px), controls whether the question editor offers "Number of additional accounts in selection list" (default: offered), sets the default currency whose symbol is shown after the amount fields (default: €; each question can choose its own), and manages the chart of accounts templates (see [Accounts and chart of accounts templates](#accounts-and-chart-of-accounts-templates)). All other configuration is per question.
@@ -189,7 +188,7 @@ Accounts are identified by a key that stays the same as long as the account name
 
 To share accounts:
 
-- **Within a question bank**, choose another question in **Copy accounts from** and click **Copy**. Its accounts are copied into the question.
+- **Within a question bank**, choose another question you have permission to view in **Copy accounts from** and click **Copy**. The list offers current, visible versions.
 - **Across the site**, administrators and users with `qtype/accounting:config` provide chart of accounts templates on the plugin's settings page (**Site administration → Plugins → Question types → Accounting Entry**). The page lists the templates with edit, download and delete actions; **Create or upload a chart of accounts template** creates a template directly or from a CSV, text or ODS file. Templates appear in **Copy accounts from** in every question form.
 
 On a template you can rename it and its accounts in place (click the name), add accounts in a dialogue, delete accounts, import further accounts from a file, or download it as CSV. As questions keep their own copy, changing or deleting a template only affects questions that copy its accounts later. Duplicate account names are rejected, and a failed import leaves existing data intact.
@@ -199,9 +198,9 @@ above that limit remain supported. The question form also works without JavaScri
 the account selects then offer the edited account list after **Add Entry**,
 **Copy** or a rejected save.
 
-CSV files may be UTF-8 or Windows-1252 (Excel's default); a UTF-8 BOM, if present, is stripped automatically.
+CSV files may be UTF-8 or Windows-1252 (Excel's default); a UTF-8 BOM, if present, is stripped automatically. CSV exports prefix formula-like account names with a tab inside the quoted field for Excel. Moodle removes the tab when re-importing the chart.
 
-ODS imports read one account name per row from column A of the first sheet. Other columns and sheets are ignored. Put the complete account name (including any account number) in one cell. Blank cells and duplicate names are skipped; an optional account-name header is recognised as with CSV. ODS files can also be imported into an existing template. The upload limit is 2 MB; the uncompressed ODS `content.xml` must not exceed 16 MiB.
+ODS imports read one account name per row from column A of the first sheet. Other columns and sheets are ignored. Put the complete account name (including any account number) in one cell. Blank cells and duplicate names are skipped; an optional account-name header is recognised as with CSV. ODS files can also be imported into an existing template. Imports accept up to 2 MiB and 10,000 distinct accounts per file. ODS `content.xml` must not exceed 16 MiB.
 
 Before version 2.0.0, questions referenced shared charts of accounts of their course. The upgrade copies each chart's accounts into the questions that used it, keeping the former account IDs as keys so that correct answers and saved attempts stay valid, and then removes the course charts. Site-wide charts remain as templates.
 
@@ -273,10 +272,11 @@ Authors of questions continue to use Moodle's standard question capabilities (`m
 
 ## Privacy
 
-The plugin stores no personal data beyond the `usermodified` audit column on `qtype_accounting_charts`. The Privacy API provider at `classes/privacy/provider.php` implements:
+The plugin records the last editor of each chart template in the `usermodified` audit column on `qtype_accounting_charts`. The Privacy API provider at `classes/privacy/provider.php` implements:
 
-- `get_metadata()` — declares the single tracked column.
+- `get_metadata()` — declares the last editor and modification time.
 - `get_contexts_for_userid()`, `get_users_in_context()` — list contexts and users with chart-modification history.
+- `export_user_data()` — lists the chart names and modification times attributed to the user in approved contexts.
 - `delete_data_for_all_users_in_context()`, `delete_data_for_user()`, `delete_data_for_users()` — clear the audit column when requested.
 
 Student responses are stored by Moodle's question engine itself, not by this plugin, and are handled by core's privacy provider.
@@ -309,7 +309,7 @@ To contribute a translation, please use the official Moodle translation tool at 
 
 ## Bug reports and support
 
-- **Issues:** please file bug reports and feature requests against the project's issue tracker.
+- File bug reports and feature requests in the [issue tracker](https://github.com/lambda9-gmbh/moodle-qtype_accounting/issues).
 - **Contact:** <info@lambda9.de>.
 
 When reporting a bug, please include:
@@ -325,7 +325,7 @@ When reporting a bug, please include:
 
 Install the plugin into a Moodle development site as described under [From source](#from-source).
 GitHub Actions uses the standard Moodle Plugin CI setup with `shivammathur/setup-php` and
-`moodle-plugin-ci`, running Moodle checks, PHPUnit and Behat against Moodle 4.5/5.1/5.2/5.3
+`moodle-plugin-ci`, running Moodle checks, PHPUnit and Behat against Moodle 4.5/5.0/5.1/5.2/5.3
 with both MariaDB and PostgreSQL. The same checks can be run locally with
 [moodle-plugin-ci](https://moodlehq.github.io/moodle-plugin-ci/):
 

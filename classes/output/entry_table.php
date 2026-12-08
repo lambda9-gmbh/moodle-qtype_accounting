@@ -161,7 +161,7 @@ class entry_table implements \renderable, \templatable {
         $field['currencysymbol'] = currency_helper::get_symbol($question->currency ?? null);
         $field['placeholder'] = $numberformat === 'us' ? '0.00' : '0,00';
         if ($this->readonly) {
-            $cents = amount_helper::parse_cents($value, $numberformat);
+            $cents = amount_helper::parse_response_cents($value, $numberformat);
             $display = $cents === 0 ? '' : amount_helper::format_cents($cents, $numberformat);
             if ($display !== '' && $field['currencysymbol'] !== '') {
                 $display .= "\u{00A0}" . $field['currencysymbol'];
@@ -183,6 +183,7 @@ class entry_table implements \renderable, \templatable {
     protected function field(string $name, $index, string $value, string $feedback): array {
         return [
             'name' => $this->qa->get_qt_field_name("{$name}_{$index}"),
+            'label' => get_string($name, 'qtype_accounting'),
             'value' => $value,
             'readonly' => $this->readonly,
             'feedbackclass' => $feedback,

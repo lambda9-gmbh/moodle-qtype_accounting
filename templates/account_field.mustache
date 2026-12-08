@@ -21,6 +21,7 @@
 
     Context variables required for this template:
     * name, value - Field name and selected account ID.
+    * label - Accessible name identifying the entry side.
     * readonly - Whether the account is shown for review.
     * display, feedbackclass, correct, incorrect - Review text and correctness.
     * options - Select options (value, label, selected).
@@ -28,6 +29,7 @@
 
     Example context (json): {
         "name": "q1:1_debitaccount_0",
+        "label": "Debit Account",
         "value": "1",
         "readonly": false,
         "options": [{"value": "1", "label": "Bank", "selected": true}]
@@ -38,12 +40,12 @@
 {{/readonly}}
 {{^readonly}}
 {{^textinput}}
-<select name="{{name}}" id="{{name}}" class="form-control qtype_accounting-account-select" aria-label="{{#cleanstr}}account, qtype_accounting{{/cleanstr}}">
+<select name="{{name}}" id="{{name}}" class="form-control qtype_accounting-account-select" aria-label="{{label}}">
     <option value="">{{#str}}selectaccount, qtype_accounting{{/str}}</option>
     {{#options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/options}}
 </select>
 {{/textinput}}
 {{#textinput}}
-<input type="text" name="{{name}}" id="{{name}}" value="{{value}}" class="form-control qtype_accounting-account-input" placeholder="{{#cleanstr}}enteraccount, qtype_accounting{{/cleanstr}}" aria-label="{{#cleanstr}}account, qtype_accounting{{/cleanstr}}">
+<input type="text" name="{{name}}" id="{{name}}" value="{{value}}" class="form-control qtype_accounting-account-input" placeholder="{{#cleanstr}}enteraccount, qtype_accounting{{/cleanstr}}" aria-label="{{label}}">
 {{/textinput}}
 {{/readonly}}

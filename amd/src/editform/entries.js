@@ -59,6 +59,8 @@ export const init = async form => {
         const setRemoved = (row, side, value) => {
             row.flags[side].value = value ? '1' : '0';
         };
+        const add = form.elements.addentries;
+        const addButtons = table.querySelectorAll('[data-add]');
         const refresh = () => {
             const showWeights = form.elements.gradingmode.value !== 'points' && !form.elements.allornothinggrading.checked;
             rows.forEach(item => {
@@ -75,6 +77,9 @@ export const init = async form => {
                     button.disabled = rows.filter(row => !removed(row, side)).length <= 1;
                     button.closest('td').classList.toggle('qtype_accounting-side-deleted', removed(item, side));
                 });
+            });
+            addButtons.forEach(button => {
+                button.disabled = add.disabled && rows.every(row => !removed(row, button.dataset.add));
             });
         };
         // Pack the requested sides, preserving account, amount and both weights as one tuple.
@@ -101,9 +106,8 @@ export const init = async form => {
                 compact([side], false);
             });
         }));
-        const add = form.elements.addentries;
         add.hidden = true;
-        table.querySelectorAll('[data-add]').forEach(button => button.addEventListener('click', () => {
+        addButtons.forEach(button => button.addEventListener('click', () => {
             const side = button.dataset.add;
             const free = rows.find(row => removed(row, side));
             if (free) {

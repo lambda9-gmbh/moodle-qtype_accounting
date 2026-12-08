@@ -21,6 +21,7 @@
 
     Context variables required for this template:
     * name, value - Field name and amount as entered.
+    * label - Accessible name identifying the entry side.
     * readonly - Whether the amount is shown for review.
     * display, feedbackclass, correct, incorrect - Review text and correctness.
     * placeholder - Amount format hint.
@@ -28,6 +29,7 @@
 
     Example context (json): {
         "name": "q1:1_debitamount_0",
+        "label": "Debit Amount",
         "value": "100,00",
         "readonly": false,
         "placeholder": "0,00",
@@ -38,5 +40,5 @@
 <span class="qtype_accounting-readonly{{#feedbackclass}} {{feedbackclass}}{{/feedbackclass}} qtype_accounting-amount-display">{{display}}</span>{{> qtype_accounting/correctness}}<input type="hidden" name="{{name}}" value="{{value}}">
 {{/readonly}}
 {{^readonly}}
-{{#currencysymbol}}<div class="qtype_accounting-amount-group">{{/currencysymbol}}<input type="text" name="{{name}}" id="{{name}}" value="{{value}}" class="form-control qtype_accounting-amount-input" placeholder="{{placeholder}}" inputmode="decimal" aria-label="{{#cleanstr}}amount, qtype_accounting{{/cleanstr}}">{{#currencysymbol}}<span class="qtype_accounting-currency" aria-hidden="true">{{currencysymbol}}</span></div>{{/currencysymbol}}
+{{#currencysymbol}}<div class="qtype_accounting-amount-group">{{/currencysymbol}}<input type="text" name="{{name}}" id="{{name}}" value="{{value}}" class="form-control qtype_accounting-amount-input" placeholder="{{placeholder}}" inputmode="decimal" aria-label="{{label}}">{{#currencysymbol}}<span class="qtype_accounting-currency" aria-hidden="true">{{currencysymbol}}</span></div>{{/currencysymbol}}
 {{/readonly}}

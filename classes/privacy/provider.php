@@ -29,9 +29,11 @@ use core_privacy\local\metadata\provider as metadata_provider;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
-use core_privacy\local\request\plugin\provider as plugin_provider;
 use core_privacy\local\request\core_userlist_provider;
+use core_privacy\local\request\plugin\provider as plugin_provider;
+use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
+use core_privacy\local\request\writer;
 
 /**
  * Privacy provider implementation.
@@ -54,6 +56,7 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
         $collection->add_database_table(
             'qtype_accounting_charts',
             [
+                'timemodified' => 'privacy:metadata:qtype_accounting_charts:timemodified',
                 'usermodified' => 'privacy:metadata:qtype_accounting_charts:usermodified',
             ],
             'privacy:metadata:qtype_accounting_charts'
@@ -100,8 +103,31 @@ class provider implements core_userlist_provider, metadata_provider, plugin_prov
      * @param approved_contextlist $contextlist The approved contexts to export information for.
      */
     public static function export_user_data(approved_contextlist $contextlist): void {
-        // The usermodified field is only used internally to track chart modifications.
-        // No meaningful personal data to export.
+        global $DB;
+
+        $userid = $contextlist->get_user()->id;
+        foreach ($contextlist->get_contexts() as $context) {
+            $charts = $DB->get_records(
+                'qtype_accounting_charts',
+                ['contextid' => $context->id, 'usermodified' => $userid],
+                'name, id',
+                'id, name, timemodified'
+            );
+            if (!$charts) {
+                continue;
+            }
+            $data = [];
+            foreach ($charts as $chart) {
+                $data[] = (object) [
+                    'name' => $chart->name,
+                    'timemodified' => transform::datetime($chart->timemodified),
+                ];
+            }
+            writer::with_context($context)->export_data(
+                [get_string('chartofaccounts_section', 'qtype_accounting')],
+                (object) ['charts' => $data]
+            );
+        }
     }
 
     /**

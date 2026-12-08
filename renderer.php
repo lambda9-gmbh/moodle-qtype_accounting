@@ -54,7 +54,7 @@ class qtype_accounting_renderer extends qtype_renderer {
      */
     public function formulation_and_controls(question_attempt $qa, question_display_options $options): string {
         $question = $qa->get_question();
-        $response = $qa->get_last_qt_data();
+        $response = $question->filter_response_fields($qa->get_last_qt_data());
         $containerid = 'qtype_accounting-container-' . $qa->get_slot();
         $templateid = 'qtype_accounting-entry-template-' . $qa->get_slot();
         $visiblerows = $this->count_visible_rows($response);
@@ -135,9 +135,10 @@ class qtype_accounting_renderer extends qtype_renderer {
      * @return string The HTML output.
      */
     public function specific_feedback(question_attempt $qa): string {
+        $question = $qa->get_question();
         $feedback = $this->feedback_calculator()->calculate_aggregated_feedback(
-            $qa->get_question(),
-            $qa->get_last_qt_data()
+            $question,
+            $question->filter_response_fields($qa->get_last_qt_data())
         );
         return $this->render_from_template(
             'qtype_accounting/feedback_summary',

@@ -64,11 +64,11 @@ class aggregator {
             $entries[] = [
                 'debitaccountid' => $debitaccountid,
                 'debitamount' => amount_helper::decimal_amount(
-                    amount_helper::parse_cents((string)($response["debitamount_{$i}"] ?? ''), $numberformat)
+                    amount_helper::parse_response_cents((string)($response["debitamount_{$i}"] ?? ''), $numberformat)
                 ),
                 'creditaccountid' => $creditaccountid,
                 'creditamount' => amount_helper::decimal_amount(
-                    amount_helper::parse_cents((string)($response["creditamount_{$i}"] ?? ''), $numberformat)
+                    amount_helper::parse_response_cents((string)($response["creditamount_{$i}"] ?? ''), $numberformat)
                 ),
             ];
         }
